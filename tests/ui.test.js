@@ -24,18 +24,18 @@ click("City limits");click("SAVE");assert.ok(text(ids.notice).includes("Saved"))
 click("Conservatory");click("Approach the spotted cat");drain();ids["bio-btn"].click();assert.ok(text(ids["modal-body"]).includes("Reedtail"));assert.ok(!text(ids["modal-body"]).includes("Littlefall"));ids["close-modal"].click();
 click("Conservatory");click("Healing herbs");click("OPEN CITY MAP");click("Scrapyard");click("Enter the scrapyard");drain();assert.ok(text(ids.stage).includes("CALDERASNOW")&&text(ids.stage).includes("SCRATCH"));
 for(let i=0;i<4;i++){if(text(ids.stage).includes("YOU DIED"))break;click("BITE")}assert.ok(text(ids.stage).includes("YOU DIED"));click("RESTORE LAST SAVE");assert.ok(text(ids.stage).includes("SAVE"));click("OPEN CITY MAP");click("Scrapyard");click("Enter the scrapyard");drain();for(let i=0;i<4;i++)click("SCRATCH");drain();assert.ok(all(ids.stage).some(n=>n.className==="map-layout"));
-assert.ok(stored["the-exile-v5"]);assert.ok(JSON.parse(stored["the-exile-v5-checkpoints"]).length);require.cache[require.resolve("../game")]=undefined;require("../game");click("CONTINUE");assert.ok(all(ids.stage).some(n=>n.className==="map-layout"));
+assert.ok(stored["the-exile-v6"]);assert.ok(JSON.parse(stored["the-exile-v6-checkpoints"]).length);require.cache[require.resolve("../game")]=undefined;require("../game");click("CONTINUE");assert.ok(all(ids.stage).some(n=>n.className==="map-layout"));
 console.log("PASS: title, hidden biography, cemetery, conservatory, inventory, combat controls, map, persistence/resume.");
 // Exercise the new interface using valid engine-generated states, not just static markup.
 const E=EXILE_ENGINE,D=EXILE_STORY;
-const route=JSON.parse(stored["the-exile-v5"]);
+const route=JSON.parse(stored["the-exile-v6"]);
 function stepDialogue(state,options={}){for(let i=0;i<180&&["dialogue","debate","result"].includes(state.mode);i++){
  if(state.mode==="result"){if(options.stopResult)return;E.acceptResult(state);continue}
  if(state.mode==="debate"){E.debateChoice(state,options["debate:"+state.debate.id]??0);E.debateNext(state);continue}
  const d=D.scenes[state.node];E.advance(state,state.line===d.lines.length-1&&d.choices.length?(options[state.node]??d.choices.findIndex(x=>E.eligible(state,x))):null)
 }}
 function visit(state,place,options={}){assert.ok(E.enter(state,place));assert.ok(E.talk(state));stepDialogue(state,options)}
-function reload(state){assert.ok(E.valid(state));stored["the-exile-v5"]=JSON.stringify(state);delete require.cache[require.resolve("../game")];require("../game");click("CONTINUE")}
+function reload(state){assert.ok(E.valid(state));stored["the-exile-v6"]=JSON.stringify(state);delete require.cache[require.resolve("../game")];require("../game");click("CONTINUE")}
 visit(route,"rail");visit(route,"shrine");visit(route,"camp");visit(route,"crossing");visit(route,"camp");visit(route,"crossing",{"debate:cliff":2,stopResult:true});
 assert.equal(route.mode,"result");reload(route);assert.match(text(ids.stage),/REASONING COMPLETE/);assert.match(text(ids.stage),/Cliffspring agrees/);assert.ok(all(ids.stage).some(n=>n.className==="trial-result"));click("CONTINUE >");drain();
 E.acceptResult(route);stepDialogue(route);assert.ok(route.flags.cliffPersuaded);
