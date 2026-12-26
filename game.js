@@ -1,238 +1,223 @@
 (function(root){
 "use strict";
-const D=root.EXILE_STORY;
-const SAVE_KEY="the-exile-v1";
-const MAX_ACTIONS=2;
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-function newState(){
-  return {version:1,mode:"scene",node:"intro",line:0,day:1,actions:MAX_ACTIONS,hunger:48,health:82,reputation:45,supplies:5,bonds:Object.fromEntries(Object.keys(D.cats).map(x=>[x,0])),artifacts:[],flags:{},visited:[],history:[],notices:[],campUsed:[],ending:null}
-}
-function eligible(state,req){
-  if(!req)return true;
-  if(req.minSupplies!==undefined&&state.supplies<req.minSupplies)return false;
-  if(req.coalition)return coalition(state);
+const D=root.EXILE_STORY, SAVE="the-exile-v2";
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const visitedRoutes=(s)=>D.route.slice(0,s.step+1).filter(r=>!r.when||s.close).map(r=>r.place);
+const current=s=>D.route[s.step];
+const stateNew=()=>({version:2,mode:"location",step:0,place:"street",node:null,line:0,bond:0,hunger:28,health:90,reputation:50,supplies:4,items:[],known:[],history:[],rested:[],close:false,rescue:false,outcome:null,public:false,home:null,deaths:[]});
+function eligible(s,ch){
+  if(ch.effect?.rescue&&!s.items.includes("rope"))return false;
+  if(ch.effect?.supplies<0&&s.supplies<-ch.effect.supplies)return false;
   return true;
 }
-function coalition(state){
-  return state.artifacts.includes("key")&&state.artifacts.includes("tile")&&state.bonds.Coldsky>=1&&state.bonds.Cliffspring>=1&&state.bonds.Calderasnow>=1&&state.reputation>=40;
+function add(s,id){if(!s.items.includes(id))s.items.push(id)}
+function effect(s,e={}){
+  for(const k of ["bond","hunger","health","reputation","supplies"])
+    if(Number.isFinite(e[k]))s[k]=clamp(s[k]+e[k],0,k==="bond"?4:k==="supplies"?9:100);
+  if(e.artifact)add(s,e.artifact);
+  if(e.rescue)s.rescue=true;
+  if(e.asked)s.asked=true;
+  if(e.public)s.public=true;
+  if(e.home)s.home=e.home;
 }
-function apply(state,effect={}){
-  for(const key of ["hunger","health","reputation","supplies"]){
-    if(key in effect)state[key]=clamp(state[key]+effect[key],0,key==="supplies"?30:100);
+function enter(s,place){
+  if(s.mode!=="map"||!visitedRoutes(s).includes(place))return false;
+  if(s.place!==place){s.hunger=clamp(s.hunger+4,0,100);if(s.hunger>=80)s.health=clamp(s.health-5,0,100)}
+  s.place=place;s.mode="location";if(!s.known.includes(place))s.known.push(place);return true
+}
+function scene(s,node){
+  if(!D.scenes[node])throw Error("Unknown scene "+node);
+  s.mode="dialogue";s.node=node;s.line=0;
+}
+function talk(s){
+  if(s.mode!=="location"||s.place!==current(s).place)return false;
+  const key=current(s).node;
+  if(key==="aftermath")scene(s,s.outcome==="stop"?"aftermath_dry":"aftermath_flood");
+  else if(key==="reckoning")scene(s,s.outcome==="stop"?"reckoning_dry":"reckoning_flood");
+  else scene(s,key);
+  return true
+}
+function nextRoute(s){
+  s.step++;if(s.step===8&&!s.close)s.step++;
+  if(s.step>=D.route.length)throw Error("Route overflow");
+  s.mode="map";s.node=null;s.line=0;
+}
+function flood(s){
+  s.outcome=s.rescue?"floodSaved":"floodLost";
+  if(!s.rescue&&!s.deaths.includes("Coldsky"))s.deaths.push("Coldsky");
+  s.step=9;s.mode="map";s.node=null;s.line=0;
+}
+function transition(s,target){
+  switch(target){
+    case "NEXT":nextRoute(s);break;
+    case "CHECK":if(s.bond>=3&&s.asked){s.close=true;nextRoute(s)}else scene(s,"confide_locked");break;
+    case "FLOOD":flood(s);break;
+    case "DRY":s.outcome="stop";if(!s.deaths.includes("Littlefall"))s.deaths.push("Littlefall");s.step=9;s.mode="map";s.node=null;s.line=0;break;
+    case "FLOOD_BRANCH":scene(s,s.rescue?"flood_saved":"flood_lost");break;
+    case "RECKON_BRANCH":scene(s,s.close?"reckoning_known":"reckoning_unknown");break;
+    case "END":s.mode="ending";s.node=null;s.line=0;break;
+    default:scene(s,target);
   }
-  for(const [cat,change] of Object.entries(effect.bond||{}))state.bonds[cat]=clamp(state.bonds[cat]+change,-5,5);
-  for(const item of effect.artifact||[])if(!state.artifacts.includes(item)){state.artifacts.push(item);state.notices.push("Collected: "+D.artifacts[item].name)}
-  Object.assign(state.flags,effect.flags||{});
 }
-function goto(state,node){
-  if(node==="HUB"){state.mode="hub";state.node=null;state.line=0;return}
-  if(node==="END"){state.mode="ending";state.ending=state.flags.decision;state.node=null;state.line=0;return}
-  if(!D.scenes[node])throw Error("Unknown scene: "+node);
-  state.mode="scene";state.node=node;state.line=0;
-}
-function advance(state,index=null){
-  if(state.mode!=="scene")return false;
-  const scene=D.scenes[state.node];
-  if(state.line<scene.lines.length-1){if(index!==null)return false;state.line++;return true}
-  if(scene.choices.length){
-    if(!Number.isInteger(index)||!scene.choices[index]||!eligible(state,scene.choices[index].requires))return false;
-    const choice=scene.choices[index];state.history.push({day:state.day,place:D.places[scene.place].name,text:choice.label});
-    apply(state,choice.effect);goto(state,choice.to);return true;
+function advance(s,i=null){
+  if(s.mode!=="dialogue")return false;
+  const d=D.scenes[s.node];
+  if(s.line<d.lines.length-1){if(i!==null)return false;s.line++;return true}
+  if(d.choices.length){
+    if(!Number.isInteger(i)||!d.choices[i]||!eligible(s,d.choices[i]))return false;
+    const ch=d.choices[i];s.history.push(ch.text);effect(s,ch.effect);transition(s,ch.to);return true
   }
-  if(!scene.next)return false;goto(state,scene.next);return true;
+  if(!d.next)return false;
+  transition(s,d.next);return true;
 }
-function visit(state,id){
-  if(state.mode!=="hub"||state.actions<1||state.visited.includes(id))return false;
-  const location=D.locations.find(l=>l.id===id);
-  if(!location)return false;
-  state.actions--;state.visited.push(id);apply(state,{hunger:7});if(state.hunger>=80){apply(state,{health:-8});state.notices.push("The outing took a toll on your health.")}goto(state,location.node);return true;
+function openMap(s){if(s.mode!=="location")return false;s.mode="map";return true}
+function inspect(s){if(s.mode!=="location")return false;const pl=D.places[s.place];if(s.items.includes(pl.item))return false;add(s,pl.item);return true}
+function rest(s){if(s.mode!=="location"||s.place!=="camp"||s.rested.includes(s.step))return false;s.rested.push(s.step);effect(s,{health:15,hunger:-8});return true}
+function eat(s){if(s.mode!=="location"||s.supplies<1)return false;effect(s,{supplies:-1,hunger:-27});return true}
+function valid(s){
+  return !!s&&s.version===2&&["map","location","dialogue","ending"].includes(s.mode)&&Number.isInteger(s.step)&&s.step>=0&&s.step<D.route.length&&!!D.places[s.place]&&
+    ["bond","hunger","health","reputation","supplies"].every(k=>Number.isFinite(s[k])&&s[k]>=0&&s[k]<=(k==="bond"?4:k==="supplies"?9:100))&&["items","known","history","rested","deaths"].every(k=>Array.isArray(s[k]))&&
+    s.items.every(x=>D.artifacts[x])&&s.deaths.every(x=>D.cats[x])&&(!s.outcome||D.endings[s.outcome])&&(s.mode!=="dialogue"||(D.scenes[s.node]&&Number.isInteger(s.line)&&s.line>=0&&s.line<D.scenes[s.node].lines.length))&&
+    (s.mode!=="ending"&&(s.home===null||["stay","return","wander"].includes(s.home))||s.mode==="ending"&&!!D.endings[s.outcome]&&["stay","return","wander"].includes(s.home));
 }
-const campActions={
- forage:{label:"Hunt in the courtyard",description:"+2 rations · +8 hunger",effect:{supplies:2,hunger:8}},
- rest:{label:"Rest under the ferns",description:"−9 hunger · +15 health",effect:{hunger:-9,health:15}},
- share:{label:"Add prey to the shared pile",description:"−1 ration · +8 reputation",effect:{supplies:-1,reputation:8},requires:{minSupplies:1}},
- eat:{label:"Eat a ration",description:"−1 ration · −28 hunger",effect:{supplies:-1,hunger:-28},requires:{minSupplies:1}}
-};
-function camp(state,id){
-  const action=campActions[id];
-  if(!action||state.mode!=="hub"||state.actions<1||state.campUsed.includes(id)||!eligible(state,action.requires))return false;
-  state.actions--;state.campUsed.push(id);apply(state,action.effect);state.notices.push(action.label);return true;
-}
-function endDay(state){
-  if(state.mode!=="hub")return false;
-  if(state.day===3){goto(state,"finale");return true}
-  if(state.supplies>=2){apply(state,{supplies:-2,hunger:-12});state.notices.push("The colony ate from the shared pile.")}
-  else {apply(state,{supplies:-state.supplies,hunger:20,reputation:-5});state.notices.push("There wasn't enough prey to go around.")}
-  if(state.hunger>=75){apply(state,{health:-15});state.notices.push("Hunger is taking its toll.")}
-  if(state.health<25)state.notices.push("You're exhausted. Rest or find Reedtail if you can.");
-  state.day++;state.actions=MAX_ACTIONS;state.campUsed=[];goto(state,"day"+state.day);return true;
-}
-function validState(s){
-  return !!s&&s.version===1&&["scene","hub","ending"].includes(s.mode)&&Number.isInteger(s.day)&&s.day>=1&&s.day<=3&&Number.isInteger(s.actions)&&s.actions>=0&&s.actions<=MAX_ACTIONS&&["hunger","health","reputation","supplies"].every(k=>Number.isFinite(s[k])&&s[k]>=0&&s[k]<=(k==="supplies"?30:100))&&
-    s.bonds&&Object.keys(D.cats).every(k=>Number.isFinite(s.bonds[k]))&&s.flags&&typeof s.flags==="object"&&Array.isArray(s.artifacts)&&s.artifacts.every(k=>D.artifacts[k])&&Array.isArray(s.visited)&&Array.isArray(s.history)&&Array.isArray(s.notices)&&Array.isArray(s.campUsed)&&
-    (s.mode!=="scene"||(D.scenes[s.node]&&Number.isInteger(s.line)&&s.line>=0&&s.line<D.scenes[s.node].lines.length))&&(s.mode!=="ending"||!!D.endings[s.ending]);
-}
-const engine={newState,eligible,coalition,apply,goto,advance,visit,camp,endDay,validState,campActions};
-root.EXILE_ENGINE=engine;
+function background(s,place){if(s.outcome&&s.outcome!=="stop"){if(place==="rail")return "rail-flooded.jpg";if(place==="sluice")return "sluice-flooded.jpg"}if(place==="camp"&&(s.step===7||s.step===8))return "roof-night.jpg";return D.places[place].image}
+const E={stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,current,visitedRoutes};
+root.EXILE_ENGINE=E;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id);
-let state=null;
-let stored=null;
-let screen="title";
-let toastTimer;
-let storageOK=true;
-try{const data=localStorage.getItem(SAVE_KEY);if(data){const parsed=JSON.parse(data);if(validState(parsed))stored=parsed}}catch{storageOK=false}
-function save(){
-  if(!state)return;
-  try{localStorage.setItem(SAVE_KEY,JSON.stringify(state));stored=state;storageOK=true}catch{storageOK=false}
-  $("save-status").textContent=storageOK?"Saved on this device":"Saving unavailable · keep this tab open";
-}
-function el(tag,cls,text){
-  const node=document.createElement(tag);
-  if(cls)node.className=cls;
-  if(text!==undefined)node.textContent=text;
-  return node;
-}
-function button(text,fn,cls="",disabled=false){
-  const b=el("button",cls,text);b.type="button";b.disabled=disabled;b.addEventListener("click",fn);return b;
-}
-function bg(place){
-  const image=el("img","bg");image.alt="";image.addEventListener("error",()=>image.remove(),{once:true});image.addEventListener("load",()=>{if(image.naturalWidth<=1&&image.naturalHeight<=1)image.remove()},{once:true});image.src="assets/backgrounds/"+place.image;return image;
-}
-function toast(message){
-  if(!message)return;
-  document.querySelector(".toast")?.remove();clearTimeout(toastTimer);
-  const t=el("div","toast",message);t.setAttribute("role","status");document.body.append(t);toastTimer=setTimeout(()=>t.remove(),4200);
-}
-function commit(){
-  const notices=state.notices.splice(0);
-  save();render();if(notices.length)toast(notices.join(" • "));
-}
-function start(){
-  state=newState();screen="game";closeDialog();commit();
-}
-function resume(){
-  if(!stored)return;state=stored;screen="game";closeDialog();render();
+let saveData=null,s=null,atTitle=true,storage=true,timer;
+const portraitCache=new Map();
+try{const raw=localStorage.getItem(SAVE);if(raw){const parsed=JSON.parse(raw);if(valid(parsed))saveData=parsed}}catch{storage=false}
+const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
+function btn(label,handler,cls="",disabled=false){const x=el("button",cls,label);x.type="button";x.disabled=disabled;x.addEventListener("click",handler);return x}
+function img(src,cls,alt=""){const x=el("img",cls);x.src=src;x.alt=alt;x.draggable=false;return x}
+function save(){if(!s)return;saveData=s;try{localStorage.setItem(SAVE,JSON.stringify(s));storage=true}catch{storage=false}}
+function commit(){save();render()}
+function notify(text){$("notice").textContent=text;clearTimeout(timer);timer=setTimeout(()=>$("notice").textContent="",3000)}
+function start(){s=stateNew();atTitle=false;closeModal();commit()}
+function resume(){if(!saveData)return;s=saveData;atTitle=false;closeModal();render()}
+function backdrop(name){return img("assets/backgrounds/"+name,"backdrop")}
+function player(){return img("assets/ui/player.png","player","You")}
+function character(name,idle=false){
+  if(!D.cats[name])return [];
+  const cls="character"+(idle?" idle":"");
+  if(portraitCache.has(name))return [img(portraitCache.get(name),cls+" cutout",name)];
+  const original=img("assets/cats/"+name+".jpg",cls,name);
+  // Render the original JPEG as a sprite: remove only edge-connected white
+  // canvas pixels, leaving the original illustration and files unchanged.
+  // The embedded bytes make this possible when opened directly from file://.
+  const data=root.EXILE_PORTRAITS?.[name];
+  if(data&&typeof Image!=="undefined"){
+    const source=new Image();
+    source.onload=()=>{
+      if(!original.isConnected)return;
+      try{
+        const canvas=document.createElement("canvas"),scale=Math.min(1,760/Math.max(source.width,source.height));
+        canvas.width=Math.round(source.width*scale);canvas.height=Math.round(source.height*scale);
+        const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)return;
+        ctx.drawImage(source,0,0,canvas.width,canvas.height);
+        const frame=ctx.getImageData(0,0,canvas.width,canvas.height),pixels=frame.data,w=canvas.width,h=canvas.height;
+        const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+        function addPixel(i){if(i<0||i>=w*h||seen[i])return;seen[i]=1;const j=i*4;if(Math.min(pixels[j],pixels[j+1],pixels[j+2])<217||Math.max(pixels[j],pixels[j+1],pixels[j+2])-Math.min(pixels[j],pixels[j+1],pixels[j+2])>20)return;queue[tail++]=i}
+        for(let x=0;x<w;x++){addPixel(x);addPixel((h-1)*w+x)}
+        for(let y=0;y<h;y++){addPixel(y*w);addPixel(y*w+w-1)}
+        while(head<tail){const i=queue[head++],x=i%w;pixels[i*4+3]=0;if(x>0)addPixel(i-1);if(x<w-1)addPixel(i+1);addPixel(i-w);addPixel(i+w)}
+        ctx.putImageData(frame,0,0);const sprite=canvas.toDataURL("image/png");portraitCache.set(name,sprite);original.replaceWith(img(sprite,cls+" cutout",name));
+      }catch{/* Original blend-mode image remains visible if canvas is restricted. */}
+    };
+    source.src=data;
+  }
+  return [el("div","character-glow"),original]
 }
 function title(){
-  const section=el("section","title-screen");section.append(bg(D.places.title));
-  const content=el("div","title-content");content.append(el("div","kicker","An original feline narrative adventure"));
-  const h=el("h1");h.append("The ",el("em","","Exile"));content.append(h);
-  content.append(el("p","","You left your home with nothing but the memory of a gate. A hundred winters after the humans vanished, the city has learned to survive without them. It has not learned to live without secrets."));
-  const actions=el("div","title-actions");
-  if(stored)actions.append(button("Continue story",resume,"primary"));
-  actions.append(button(stored?"New story":"Begin the story",()=>{if(stored)confirmNew();else start()},stored?"":"primary"));
-  content.append(actions,el("p","small","Choice-driven narrative • Three days • Four endings"));
-  section.append(content);return section;
+  const content=el("div");content.append(backdrop("title-city.jpg"),el("div","scene-shade"));
+  const box=el("section","title-panel");box.append(el("h1","","THE EXILE"),el("p","","A hundred winters after the humans left."));
+  const actions=el("div","title-buttons");if(saveData)actions.append(btn("> CONTINUE",resume));actions.append(btn("> "+(saveData?"NEW STORY":"BEGIN"),()=>saveData?confirmNew():start()),btn("> CONTROLS",help));box.append(actions);content.append(box,el("span","title-caption","A story in the empty city"));return content
 }
-function landscape(placeId,speaker="",subtitle=""){
-  const place=D.places[placeId];const section=el("div","landscape "+place.tone);section.append(bg(place));
-  const label=el("div","scene-label");label.append(el("div","kicker","Day "+state.day+" / "+(state.day===1?"The stranger":state.day===2?"The waterline":"The reckoning")),el("h1","",place.name),el("p","",subtitle||place.subtitle));section.append(label);
-  if(D.cats[speaker]){
-    const fig=el("figure","portrait");const img=el("img");img.src="assets/cats/"+speaker+".jpg";img.alt=speaker;fig.append(img,el("figcaption","",speaker+" · "+D.cats[speaker].clan));section.append(fig);
-  }
-  return section;
+function sceneBase(place){const wrapper=el("div");wrapper.append(backdrop(background(s,place)),el("div","scene-shade"),el("div","location-label",D.places[place].name),player());return wrapper}
+const actorByStep=["Littlefall","Kestralstar","Cliffspring","Reedtail","Coldsky","Acornburr","Calderasnow","Littlefall","Littlefall","Reedtail","Kestralstar",null];
+function locationView(){
+  const wrapper=sceneBase(s.place);
+  const r=current(s),active=r.place===s.place;
+  if(active)wrapper.append(...character(actorByStep[s.step],true));
+  if(active)wrapper.append(btn((s.step===11?"[ DECIDE ] ":"[ TALK ] ")+r.talk,()=>{if(talk(s))commit()},"hotspot talk"));
+  const pl=D.places[s.place];
+  if(!s.items.includes(pl.item))wrapper.append(btn("[ LOOK ] "+pl.inspect,()=>{if(inspect(s)){commit();notify(pl.inspectText)}},"hotspot inspect"));
+  if(s.place==="camp"&&!s.rested.includes(s.step))wrapper.append(btn("[ REST ]",()=>{if(rest(s)){commit();notify("You rested. Health +15.")}},"hotspot camp"));
+  wrapper.append(btn("[ OPEN CITY MAP ]",()=>{if(openMap(s))commit()},"hotspot travel"));return wrapper;
 }
-function meter(label,value,kind,display){
-  const item=el("div","meter");const head=el("div","meter-label");head.append(el("span","",label),el("span","",display||value+" / 100"));const track=el("div","track");track.setAttribute("role","meter");track.setAttribute("aria-label",label);track.setAttribute("aria-valuemin","0");track.setAttribute("aria-valuemax","100");track.setAttribute("aria-valuenow",value);const fill=el("div","fill "+kind);fill.style.width=value+"%";track.append(fill);item.append(head,track);return item;
+function mapView(){
+  const wrap=el("section","map-screen");wrap.append(el("h1","map-title","CITY MAP"));
+  const map=el("div","map-layout");map.append(backdrop("city-map.jpg"));
+  const allowed=visitedRoutes(s);
+  Object.entries(D.places).forEach(([id,pl])=>{
+    const active=current(s).place===id,unlocked=allowed.includes(id);
+    const status=active?"* ":!unlocked?"? ":"";
+    const b=btn(status+pl.name,()=>{if(enter(s,id))commit()},"map-point"+(active?" active":!unlocked?" locked":id===s.place?" current":""),!unlocked);
+    b.style.left=pl.point[0]+"%";b.style.top=pl.point[1]+"%";b.setAttribute("aria-label",pl.name+(active?", current objective":!unlocked?", locked":""));map.append(b)
+  });
+  wrap.append(map,el("p","map-legend","* Your next stop    ? Not yet accessible.    Revisit unlocked areas."));return wrap
 }
-function sidebar(){
-  const side=el("aside","sidebar");const condition=el("section","panel");condition.append(el("h2","","Condition"),meter("Hunger",state.hunger,"hunger"),meter("Health",state.health,"health"),meter("Reputation",state.reputation,"reputation"));
-  condition.append(el("p","small","Higher hunger is worse. Rest or eat to recover; hunger and low supplies cost health and standing."));
-  const supplies=el("section","panel");supplies.append(el("h2","","Camp"),pair("Shared rations",String(state.supplies)),pair("Outings left",state.actions+" / "+MAX_ACTIONS),pair("Day",state.day+" / 3"),el("p","small","Two rations feed the camp at night. Each outing or camp action uses one opportunity."));
-  const bonds=el("section","panel");bonds.append(el("h2","","Relationships"));
-  for(const cat of Object.keys(D.cats)){
-    const v=state.bonds[cat];const label=v>=3?"Close":v>0?"Friendly":v<0?"Wary":"Neutral";
-    const row=pair(cat,label);row.lastChild.className="bond"+(v<0?" negative":"");bonds.append(row);
-  }
-  side.append(condition,supplies,bonds);return side;
-}
-function pair(a,b){const row=el("div","pair");row.append(el("span","",a),el("span","",b));return row}
-function sceneView(){
-  const data=D.scenes[state.node],line=data.lines[state.line];const section=el("article","scene");section.append(landscape(data.place,line.speaker));
-  const box=el("div","dialogue");const progress=el("div","progressline");progress.setAttribute("aria-label","Line "+(state.line+1)+" of "+data.lines.length);
-  data.lines.forEach((_,i)=>progress.append(el("i",i<=state.line?"active":"")));box.append(progress);
-  const live=el("div");live.setAttribute("aria-live","polite");live.append(el("div","speaker",line.speaker||"Narration"),el("p","line"+(!line.speaker?" narration":""),line.text));box.append(live);
-  if(state.line===data.lines.length-1&&data.choices.length){
-    const choices=el("div","choices");data.choices.forEach((choice,i)=>{
-      const ok=eligible(state,choice.requires);const b=button("",()=>{if(advance(state,i))commit()},"",!ok);b.append(el("span","",String(i+1).padStart(2,"0")),el("span","",choice.label+(!ok?(choice.requires.coalition?" (requires allies, route and key)":" (not enough rations)"):"")));choices.append(b);
-    });box.append(choices);
-  }else{const row=el("div","continue");row.append(button("Continue →",()=>{if(advance(state))commit()}));box.append(row)}
-  section.append(box);return section;
-}
-function hubView(){
-  const section=el("article","scene");section.append(landscape("glass","","Choose where to spend the day"));
-  const box=el("div","hub");box.append(el("div","kicker","Glassclan · Free time"),el("h2","","Where will you go?"),el("p","small",state.day===3?"Nightfall is coming. Find allies, gather what you need, or return to the sluice.": "Explore a ruin, meet someone new, or help the camp. You have "+state.actions+" opportunities remaining."));
-  if(state.health<25||state.hunger>=75)box.append(el("div","notice","You're worn down. Eating or resting is worth an outing."));
-  const map=el("div","map");
-  for(const loc of D.locations){
-    const place=D.places[loc.id];const visited=state.visited.includes(loc.id);const b=button("",()=>{if(visit(state,loc.id))commit()},"location",visited||state.actions<1);
-    b.append(bg(place),el("span","state",visited?"Visited":"1 outing"),el("strong","",place.name),el("small","",loc.desc));map.append(b)
-  }
-  box.append(map,el("h3","","Camp tasks"));
-  const actions=el("div","camp-actions");
-  for(const [id,action] of Object.entries(campActions)){
-    const b=button("",()=>{if(camp(state,id))commit()},"",state.actions<1||state.campUsed.includes(id)||!eligible(state,action.requires));b.append(el("strong","",action.label),el("div","small",action.description));actions.append(b)
-  }
-  box.append(actions);
-  if(state.day===3)box.append(el("p","small",coalition(state)?"You have the key, a safe route and allies. The bypass is a possible alternative.":"A third way may be possible with Rustclan's key, Towerclan's route and friendly cats in all three neighbouring clans."));
-  box.append(button(state.day===3?"Go to the sluice →":"End the day →",()=>{
-    if(state.actions>0){openDialog("Leave for now?",el("p","","You have unused opportunities. You can continue exploring or move on."),[button("Move on",()=>{closeDialog();if(endDay(state))commit()},"primary"),button("Keep exploring",closeDialog)]);}
-    else if(endDay(state))commit()
-  },"end-day"));section.append(box);return section;
+function dialogueView(){
+  const d=D.scenes[s.node],l=d.lines[s.line];const wrap=sceneBase(s.place);
+  // Keep the last speaking cat in the scene when the player replies.
+  let shown=l.who;
+  if(!D.cats[shown]){for(let i=s.line-1;i>=0;i--){if(D.cats[d.lines[i].who]){shown=d.lines[i].who;break}}}
+  if(D.cats[shown]&&!s.deaths.includes(shown))wrap.append(...character(shown));
+  const choices=s.line===d.lines.length-1&&d.choices.length>0;
+  const box=el("section","speech"+(choices?" has-choices":""));box.setAttribute("aria-live","polite");
+  if(l.who){const name=el("div","speaker",l.who==="You"?"YOU":l.who.toUpperCase());name.style.color=D.cats[l.who]?.color||"#e3dfb9";box.append(name)}
+  box.append(el("p","speech-text"+(!l.who?" narration":""),l.text));
+  if(choices){
+    const list=el("div","choices");
+    d.choices.forEach((ch,i)=>{const ok=eligible(s,ch);const b=btn("",()=>{if(advance(s,i))commit()},"",!ok);b.append(el("span","choice-icon",String(i+1)+">"),el("span","",ch.text+(!ok?(ch.effect.rescue?" [need the line]":" [need food]"):"")));list.append(b)});
+    box.append(list)
+  }else{const row=el("div","speech-actions");row.append(btn("NEXT >",()=>{if(advance(s))commit()}));box.append(row)}
+  wrap.append(box);return wrap
 }
 function endingView(){
-  const e=D.endings[state.ending];const section=el("article","scene");section.append(landscape(e.place,"","The aftermath"));
-  const box=el("div","ending");box.append(el("span","kicker","An ending"),el("h1","",e.title),el("p","",e.text));
-  let extra="";
-  if(state.ending==="evacuate"){extra=(state.artifacts.includes("tile")||state.bonds.Cliffspring>=1)?"Towerclan's route helps the families reach dry rooftops before the glass bursts.":"The climb out is slow without a marked route. Several cats have to double back for the elders."}
-  if(state.ending==="return")extra=state.bonds.Littlefall>=2?"Littlefall walks part of the way with you. At the boundary, the deputy gives you the last of the dried prey.":"You travel alone. The road feels longer going back.";
-  if(state.ending==="revenge"&&state.bonds.Acornburr>=2&&state.visited.includes("school"))extra="You find Spoonclaw in your thoughts more often than the gate. You wonder whether Acornburr ever found another one.";
-  if(state.ending==="bypass")extra="Reedtail sends roots to the eastern bank, and Calderasnow sends a second key. Coldsky insists on writing the terms on a tile nobody can lose.";
-  if(extra)box.append(el("p","",extra));
-  if(state.health<30)box.append(el("p","","Your paws are raw, and you need several days before you can travel far again. The body has its own account of the last three days."));
-  box.append(el("p","summary","You explored "+state.visited.length+" of "+D.locations.length+" locations, found "+state.artifacts.length+" artifacts and ended with "+state.reputation+" reputation."),button("Read your journal",showJournal),button("Return to title",()=>{screen="title";render()},"primary"));section.append(box);return section;
+  const info=D.endings[s.outcome];const wrap=sceneBase("east");const box=el("div","ending-box");
+  box.append(el("h1","",info.title),el("p","",info.text));
+  const home=s.home==="stay"?"You go back up the rooftops. There are nests to move, and cats who need somewhere to sleep.":s.home==="return"?"You take the east road. You don't know what you'll find at the end, but you stop making up answers before you get there.":"You leave the city before sunrise. You don't know where you're going. For once, that is all right.";
+  box.append(el("p","",home));
+  if(s.public)box.append(el("small","","The survivors know what happened at the spillway."));
+  if(s.deaths.length)box.append(el("small","","Lost: "+s.deaths.join(", ")));
+  box.append(btn("VIEW BAG",bag),btn("TITLE",()=>{atTitle=true;render()}));wrap.append(box);return wrap;
 }
 function render(){
-  const main=$("main");main.replaceChildren();$("journal-btn").disabled=screen==="title";$("journal-count").textContent=state&&screen==="game"?"· "+state.artifacts.length:"";
-  if(screen==="title"){main.append(title());return}
-  const grid=el("div","scene-grid");grid.append(state.mode==="scene"?sceneView():state.mode==="hub"?hubView():endingView(),sidebar());main.append(grid);
-  main.focus({preventScroll:true});
+  $("stage").replaceChildren(atTitle?title():s.mode==="map"?mapView():s.mode==="location"?locationView():s.mode==="dialogue"?dialogueView():endingView());
+  $("hud").hidden=atTitle||s?.mode==="ending";
+  $("objective").textContent=atTitle?"":current(s).objective;
+  $("map-btn").disabled=!!s&&s.mode==="dialogue";
+  $("map-btn").textContent=s?.mode==="map"?"[ BACK ]":"[ MAP ]";
 }
-function openDialog(title,body,actions=[]){
-  $("dialog-title").textContent=title;const target=$("dialog-body");target.replaceChildren(body);
-  if(actions.length){const group=el("div","menu-list");group.append(...actions);target.append(group)}
-  if(!$("overlay").open)$("overlay").showModal();
+function modal(title,textOrNode,buttons=[]){
+  $("modal-title").textContent=title;const body=$("modal-body");body.replaceChildren(typeof textOrNode==="string"?el("p","",textOrNode):textOrNode);body.append(...buttons);$("modal").hidden=false;$("close-modal").focus()
 }
-function closeDialog(){if($("overlay").open)$("overlay").close()}
-function showJournal(){
-  if(!state)return;
-  const body=el("div");body.append(el("h3","","Artifacts"));
-  if(!state.artifacts.length)body.append(el("p","small","Nothing collected yet."));
-  for(const id of state.artifacts){const entry=el("div","journal-entry");entry.append(el("h3","",D.artifacts[id].name),el("p","",D.artifacts[id].detail));body.append(entry)}
-  body.append(el("h3","","Cats you've met"));
-  for(const [cat,info] of Object.entries(D.cats)){if(!["Kestralstar","Littlefall","Acornburr","Reedtail"].includes(cat)&&!state.visited.includes({Coldsky:"rail",Cliffspring:"tower",Calderasnow:"rust"}[cat]))continue;const row=el("div","journal-entry");row.append(el("h3","",cat),el("div","clan",info.clan+" · "+info.role),el("p","",info.bio));body.append(row)}
-  body.append(el("h3","","Your choices"));
-  if(!state.history.length)body.append(el("p","small","Your story is just beginning."));
-  for(const h of state.history){const row=el("div","journal-entry");row.append(el("div","clan","Day "+h.day+" · "+h.place),el("p","",h.text));body.append(row)}
-  openDialog("Journal",body);
+function closeModal(){$("modal").hidden=true}
+function stat(k,v){const row=el("div","stat");row.append(el("span","",k),el("span","",String(v)));return row}
+function bag(){
+  if(!s)return;
+  const body=el("div");body.append(stat("Hunger",s.hunger+"/100"),stat("Health",s.health+"/100"),stat("Standing",s.reputation+"/100"),stat("Rations",s.supplies),stat("Littlefall",s.bond>=3?"Close":s.bond>0?"Friendly":"Acquaintance"));
+  if(s.mode==="location")body.append(btn("Eat ration",()=>{if(eat(s)){commit();bag();notify("You ate a ration.")}},"",s.supplies<1));
+  body.append(el("h3","","Found objects"));
+  if(!s.items.length)body.append(el("p","","Nothing yet."));
+  s.items.forEach(id=>body.append(el("p","","- "+D.artifacts[id])));
+  if(s.deaths.length)body.append(el("h3","","Lost cats"),el("p","",s.deaths.join(", ")));
+  modal("BAG",body)
 }
-function confirmNew(){openDialog("Start over?",el("p","","Starting a new story replaces your existing local save."),[button("Start new story",start,"primary"),button("Cancel",closeDialog)])}
-function menu(){
-  const body=el("p","small",state?"Your progress is saved automatically in this browser. There is no online account.":"A story of exile, memory and what a home costs.");
-  const options=[];
-  if(screen==="game")options.push(button("Return to story",closeDialog),button("Return to title",()=>{closeDialog();screen="title";render()}));
-  options.push(button("New story",()=>stored?confirmNew():start()),button("How to play",()=>{
-    const help=el("div");help.append(el("p","","Read the story and choose responses. Your relationships and reputation influence what you can do at the end. Each day you may visit two locations or perform camp tasks. Locations have unique encounters and can only be visited once."),el("p","","Hunger is worse when high. Shared rations sustain the camp overnight. You can continue even if your condition is poor, but choosing to support the camp builds trust. The journal records what you find and decide."),el("p","","Use Continue or Space to advance dialogue; use number keys for available choices. All progress saves locally. Missing background art uses built-in colours."));openDialog("How to play",help)
-  }));openDialog("Menu",body,options);
-}
-$("menu-btn").addEventListener("click",menu);$("journal-btn").addEventListener("click",showJournal);$("close-dialog").addEventListener("click",closeDialog);
-$("home-link").addEventListener("click",e=>{e.preventDefault();screen="title";render()});
-document.addEventListener("keydown",event=>{
-  if(screen!=="game"||!state||state.mode!=="scene"||$("overlay").open||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
-  if(event.target instanceof HTMLElement&&["BUTTON","A","INPUT","TEXTAREA","SELECT"].includes(event.target.tagName))return;
-  if(event.key===" "){event.preventDefault();if(advance(state))commit()}
-  else if(/^[1-9]$/.test(event.key)){if(advance(state,Number(event.key)-1)){event.preventDefault();commit()}}
+function confirmNew(){modal("NEW STORY","Replace your current save?",[btn("YES",start),btn("NO",closeModal)])}
+function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your condition. Progress saves in this browser.")}
+function menu(){modal("MENU",storage?"Your story saves on this device.":"Local saving is unavailable. Keep this tab open.",[btn("RESUME",closeModal),btn("TITLE",()=>{closeModal();atTitle=true;render()}),btn("NEW STORY",()=>saveData?confirmNew():start()),btn("CONTROLS",help)])}
+$("map-btn").addEventListener("click",()=>{if(!s)return;if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()});
+$("journal-btn").addEventListener("click",bag);$("menu-btn").addEventListener("click",menu);$("close-modal").addEventListener("click",closeModal);
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if(!$("modal").hidden){closeModal();return}if(!atTitle)menu();return}
+  if(atTitle||!s||!$("modal").hidden||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(s.mode==="dialogue"){
+    if(/^[1-9]$/.test(e.key)){if(advance(s,Number(e.key)-1)){e.preventDefault();commit()}}
+    else if([" ","Enter"].includes(e.key)&&!(document.activeElement instanceof HTMLButtonElement)){if(advance(s)){e.preventDefault();commit()}}
+  }else if(e.key.toLowerCase()==="m"){if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()}
 });
-render();$("save-status").textContent=storageOK?"Local save enabled":"Local save unavailable";
-})(typeof globalThis!=="undefined"?globalThis:window);
+render();
+})(globalThis);
