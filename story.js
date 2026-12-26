@@ -45,7 +45,7 @@ const scenes={
  p("Reedtail","I haven't heard of a forest."),
  p("You","It's very far away."),
  p("Reedtail","... That sounds wonderful. Barely any trees here. And the ones we have are mostly in pots."),
- n("He looks at you for a little too long."),
+ n("He looks at you absentmindedly for a little too long."),
  p("You","Where can I go from here?"),
  p("Reedtail","Glassclan's here. Then there's Rustclan, Railclan and Towerclan. Don't eat anything with blue spots.")
  ],null,[c("Thank him. Ask about the plants.","glass_plants",{bond:{Reedtail:1}}),c("Leave him to his work.","glass_done")]),
@@ -116,7 +116,7 @@ const scenes={
  prison_escape:s([p("Coldsky","I read the report. I'm not saying what you did was fine."),p("Coldsky","But you helped us. And this isn't Towerclan's prison. Come on."),n("She opens the door. You're free, but Towerclan knows you've escaped.")],"@escaped"),
  departure:s([n("You stand at the same road where you first entered Saffron City."),n("It would be easy to say the city made you this way. You know that's not the whole truth.")],null,[c("Stay and try to repair what remains.","@end",{home:"stay"}),c("Return to the forest and face the past.","@end",{home:"return"}),c("Leave both places behind.","@end",{home:"wander"})]),
  shrine_yes:s([p("You","Yes. There's something strange about it, but I like it."),p("Calderasnow","Huh. Give it time.")],"shrine_cal_warm"),
- shrine_no:s([p("You","Not really. It's cold and everybody seems angry."),p("Calderasnow","Finally. Somebody with sense.")],"shrine_cal_warm"),
+ shrine_no:s([p("You","Not really. It's cold and everybody seems angry."),p("Calderasnow","Finally.And the more you stay, the angrier you get.")],"shrine_cal_warm"),
  cliff_yes:s([p("Cliffspring","Exactly! Sometimes the key to life is just to wait.")],"cliff_roof"),
  cliff_no:s([p("Cliffspring","Well. Yes. But if I patrol twice as much, surely I get to be leader twice as fast?")],"cliff_roof"),
  cliff_roof:s([n("A chunk of concrete falls away from the roof."),p("Cliffspring","... Don't move. I hate this part."),p("You","Aren't we supposed to cross here?"),p("Cliffspring","The ledger says it's safe. The building didn't read the ledger.")],null,[c("Let's go around. I can help.","cliff_warm",{bond:{Cliffspring:2},flag:"roofHelp"}),c("We should follow the patrol route.","cliff_end")]),
@@ -125,7 +125,7 @@ const scenes={
  grave_flower:s([n("You watch him bring a fresh flower to a grave engraved DARKMOON. You wonder who she was.")],null,[c("Who was Darkmoon?","grave_warm",{bond:{Littlefall:2},flag:"darkmoonKnown"}),c("Leave him alone.","@map",{flag:"graveTalk"})]),
  little_duel:s([p("Littlefall","You don't understand."),p("You","I'm not going to stand here while the city disappears."),n("He fixes his eyes on you. The old barrier is shaking.")],"@fight:Littlefall"),
  leader_challenge:s([p("Cliffspring","I said I'd stand with you. I meant it."),p("Kestralstar","Ah. Both of you."),p("You","We're challenging your leadership."),p("Cliffspring","I've signed enough reports for you, Kestralstar."),p("Kestralstar","And you believe you can do better?"),n("She closes the ledger. The patrol steps back.")],null,[c("Stand your ground.","@fight:Kestralstar"),c("Withdraw the challenge.","@map")]),
- leader_win:s([n("Kestralstar lies still. The patrol has gone quiet.","ending-leader.jpg"),n("Cliffspring rushes over to her. She paws at her shoulder."),p("Cliffspring","Kestralstar? ... Wait. No."),n("She looks at you, then back at the cat she served for so long."),p("Cliffspring","I thought... I thought we'd have something different after this."),n("You watch from the edge of the roof. No one asks who is in charge now. They already know.")],"@leader"),
+ leader_win:s([n("Kestralstar lies still. The patrol has gone quiet.","ending-leader.jpg"),n("Cliffspring rushes over to her. She paws at her shoulder."),p("Cliffspring","I can't believe it. She's not immortal."),n("She looks at you, then back at the cat she served for so long."),n("She seems surprisngly sad at the death of the leader."),n("You watch from the edge of the roof. You are the new Towerclan leader.")],"@leader"),
 
  cal_resent:s([p("Calderasnow","You left me there."),p("You","I thought you were going to die."),p("Calderasnow","So did I. You're lucky I'm still here to complain about it."),n("He doesn't move closer.")],"cal_private"),
  cal_shrine_late:s([p("Calderasnow","I've been up here a lot lately. It's quieter than the yard."),p("You","Do you like Saffron City?"),p("Calderasnow","Not particularly. You know what I like? A place where nobody knows me."),p("You","We can find one."),n("He looks at the offerings."),p("Calderasnow","Maybe Starclan can keep the copper. I'm going to need my paws free for the road.")],"@map"),
@@ -152,24 +152,24 @@ const debates={
  {prompt:"If I stop signing the reports, who is going to do it?",choices:[["Someone who will tell the truth about the buildings.","Right. We can start there.",2,0,2],["We need an answer before the next patrol.","Just wait, will you?",0,2,-1],["I want you with me if I challenge her.","I'd have to decide for myself.",0,0,-1,2]]},
  {prompt:"I can't keep doing this every day.",choices:[["Then let the council see the actual reports.","I can do that.",2,0,2],["The reports can't wait any longer.","... Fine.",0,2,-1],["Will you stand with me when the time comes?","Yes. I will.",0,0,-1,2]]}]},
  cal:{cat:"Calderasnow",rounds:[
- {prompt:"I don't even know if I'm allowed to leave.",choices:[["You decide where you live. Nobody owns you.","I've never thought of it like that.",2,0,2],["What did Brassstar do when you came back injured?","He sent me out again.",0,2,-2],["You don't have to decide now.","... Okay.",0,0,0]]},
- {prompt:"What about the cats still in the scrapyard?",choices:[["We can help them make their own arrangements.","Food. Yes. That would help.",2,0,2],["It sounds like you're angry at both of them.","I am. I'm tired of being blamed.",0,2,-2],["They'll have to decide for themselves.","Maybe.",0,0,0]]},
+ {prompt:"I don't even know if I'm allowed to leave.",choices:[["You can decide where you live. Nobody owns you.","I've never thought of it like that.",2,0,2],["What did Brassstar do when you came back injured?","He sent me out again.",0,2,-2],["You don't have to decide now.","... Okay.",0,0,0]]},
+ {prompt:"What about the cats still in the scrapyard?",choices:[["We can help them make their own arrangements.","Food. Yes. That would help.",2,0,2],["It sounds like you're angry at both of them.","Not just both, but all! It's not fair.",0,2,-2],["They'll have to decide for themselves.","Maybe.",0,0,0]]},
  {prompt:"Where would I even go?",choices:[["You can travel with me, if that's what you want.","With you? ... I'd like that.",2,0,2],["You don't have to defend their decisions.","I know. I'm not going to.",0,2,-2],["You can take your time.","Thanks.",0,0,0]]},
- {prompt:"I can't remember the last time I ate a whole mouse.",choices:[["We'll find some food before we leave.","That sounds almost too good.",2,0,2],["How long have you been this hungry?","Long enough.",0,2,-2],["I wish I had one to give you.","It's fine.",0,0,0]]},
+ {prompt:"I can't remember the last time I ate a whole mouse.",choices:[["We'll find some food before we leave.","That sounds almost too good.",2,0,2],["How long have you been this hungry?","I can't remember, is always an answer?",0,2,-2],["I wish I had one to give you.","It's fine.",0,0,0]]},
  {prompt:"Do you really think they'll let me go?",choices:[["We can just go. You don't have to ask.","... Okay. Let's go.",2,0,2],["I can't tell you what they will do.","Then I'll have to find out.",0,2,-2],["It's your choice.","I know.",0,0,0]]}]},
  little:{cat:"Littlefall",rounds:[
- {prompt:"Everything's been wrong since Darkmoon died.",choices:[["Where I come from, everything is shared. There isn't a higher or lower clan.","Isn't that nice?",2,0,2],["Littlefall, there are cats below who know nothing about this.","I know that.",0,2,-1],["I don't have an answer for that.","... Neither do I.",0,0,0]]},
- {prompt:"Even if I stopped now, what would change?",choices:[["You can still change the way things are. You don't need to drown the city to do it.","You really think they'd listen?",2,0,2],["The bell is getting louder. We don't have much time.","I know. I can hear it.",0,2,-1],["I can't make that choice for you.","No. You can't.",0,0,0]]},
- {prompt:"Actually, maybe none of the clans were meant to live here.",choices:[["Maybe not. But we do live here. And we can leave, if we want.","Leave? Where?",2,0,2],["The city is in danger. Step away from the barrier.","Stop telling me what to do.",0,2,-1],["I don't know what to say.","That's fine.",0,0,0]]},
- {prompt:"What am I supposed to tell Towerclan tomorrow?",choices:[["Tell them you changed your mind. We'll go together.","I wish that was how things worked here.",2,0,2],["We haven't got until tomorrow. Please stop this now.","I heard you.",0,2,-1],["They don't have to know everything.","Maybe.",0,0,0]]},
- {prompt:"I don't want to be here when the rain comes.",choices:[["Come back up to the roofs. We can talk there.","Thanks. But I can't leave it like this.",2,0,2],["I'm not going to stand here while the city disappears.","Then what are you going to do?",0,2,-1],["I can't decide for you.","No. You can't.",0,0,0]]}]}
+ {prompt:"Everything's been wrong since Darkmoon died.",choices:[["Where I come from, everything is shared. No clan is greater than another.","Well, isn't that nice? Why did you leave then?",2,0,2],["Littlefall, there are cats below who know nothing about this.","I know that. That's part of the plan if you hadn't noticed.",0,2,-1],["I don't have an answer for that.","... perfect!",0,0,0]]},
+ {prompt:"Even if I stopped now, what would change?",choices:[["I think a part of you will change.","You're funny. I heard you were exiled: did that change you, too?",2,0,2],["The bell is getting louder. We don't have much time.","I know. I can hear it.",0,2,-1],["I can't make that choice for you.","No. You can't.",0,0,0]]},
+ {prompt:"Actually, maybe none of the clans were meant to live here.",choices:[["Maybe not. And we can leave, if we want.","Leave? Where? You clearly haven't found anywhere else yet. This is the best you'll get.",2,0,2],["Step away from the barrier.","Stop telling me what to do.",0,2,-1],["I don't know what to say.","That's fine.",0,0,0]]},
+ {prompt:"What am I supposed to tell Towerclan tomorrow?",choices:[["Tell Kestralstar or Cliffspring about how you've been doing. They probably care about you.","Actually, they probably would ask for more TNT.",2,0,2],["We haven't got until tomorrow. Please stop this now.","I heard you.",0,2,-1],["They don't have to know everything.","Maybe.",0,0,0]]},
+ {prompt:"I don't want to be here when the rain comes.",choices:[["Come back up to the roofs. We can talk there.","Thanks. But I can't leave it like this.",2,0,2],["I can't just watch you kill 100 cats, Littlefall.","Then what are you going to do?",0,2,-1],["I can't decide for you.","No. You can't.",0,0,0]]}]}
 };
 const endings={
  flood:{title:"Above the water",text:"Towerclan survives on the roofs. The other three territories are gone. The silence below is not peace."},
- tragedy:{title:"A name on a stone",text:"The gates remain closed. Littlefall's name is added to the cemetery. The city is still here. You wish he were, too."},
+ tragedy:{title:"A name on a stone",text:"The gates remain closed. Littlefall's name is added to the cemetery. The city is still here. You kind of wish he were, too."},
  detained:{title:"The muddy chambers",text:"You remain behind the iron door. The city continues without you. You never learn whether it gets better."},
  escaped:{title:"Outside the ledger",text:"You slip away from Towerclan's records. The city is still full of problems. For now, it has one fewer prisoner."},
- leader:{title:"The highest seat",text:"Kestralstar is dead. Cliffspring cannot look at you. The patrol waits for your orders, but no one seems to know what to say."}
+ leader:{title:"The highest seat",text:"Kestralstar is dead. Cliffspring is a rather aloof deputy. The patrol waits for your orders..."}
 };
 root.EXILE_STORY={cats,places,artifacts,initialGraves,scenes,debates,endings};
 })(globalThis);
