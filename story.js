@@ -1,222 +1,116 @@
 (function(root){
 "use strict";
 const cats={
- Littlefall:{clan:"Towerclan",role:"Deputy",color:"#f0d7a5"},
- Kestralstar:{clan:"Towerclan",role:"Leader",color:"#e9ad75"},
- Cliffspring:{clan:"Towerclan",role:"Scout",color:"#b9d7c4"},
- Reedtail:{clan:"Glassclan",role:"Healer",color:"#b6d9a4"},
- Coldsky:{clan:"Railclan",role:"Guard",color:"#a9c9dc"},
- Acornburr:{clan:"Rustclan",role:"Salvager",color:"#e3c28b"},
- Calderasnow:{clan:"Rustclan",role:"Signal keeper",color:"#e1d7dd"}
+ Kestralstar:{clan:"Towerclan",role:"Leader",sex:"She-cat",color:"#e9ad75",bio:"The leader of Towerclan. She keeps a record of every visitor and assigns patrols by the condition of the roofs."},
+ Littlefall:{clan:"Towerclan",role:"Warrior",sex:"Tom-cat",color:"#f0d7a5",bio:"A Towerclan warrior who helps with the night patrols."},
+ Cliffspring:{clan:"Towerclan",role:"Deputy",sex:"She-cat",color:"#b9d7c4",bio:"Towerclan's deputy. She checks the rooftops and keeps track of which crossings are still safe."},
+ Coldsky:{clan:"Railclan",role:"Warrior",sex:"She-cat",color:"#a9c9dc",bio:"A warrior who patrols the old railway and looks after its steel walkways and leaking platforms."},
+ Reedtail:{clan:"Glassclan",role:"Medicine cat",sex:"Tom-cat",color:"#d5b5e5",bio:"The medicine cat at the botanical conservatory. He tends the surviving plants and prepares herbs for patients from the lower city."},
+ Acornburr:{clan:"Rustclan",role:"Deputy",sex:"Tom-cat",color:"#e3c28b",bio:"Rustclan's deputy. He enforces the leadership's border rules and organises the scrapyard patrols."},
+ Calderasnow:{clan:"Rustclan",role:"Warrior",sex:"Tom-cat",color:"#e1d7dd",bio:"A Rustclan warrior posted at the scrapyard border. He also knows the old offering site at the city's highest tower."},
+ Brassstar:{clan:"Rustclan",role:"Leader",sex:"Tom-cat",color:"#d9ab75",bio:"The current leader of Rustclan, successor to Gentlestar. He controls the clan's remaining prey and patrol assignments."}
 };
 const places={
- street:{name:"City limits",image:"city-limits.jpg",point:[11,82],inspect:"Road sign",item:"sign",inspectText:"The arrow points out of the city. Someone scratched a name off the sign."},
- camp:{name:"Towerclan camp",image:"rooftops.jpg",point:[40,25],inspect:"Old flower box",item:"seed",inspectText:"A plant is growing in an old tin. Littlefall has scratched a little face into the mud."},
- crossing:{name:"Roof crossing",image:"roof-crossing.jpg",point:[61,34],inspect:"Roof marker",item:"marker",inspectText:"Three white marks show where the roof beams are still sound."},
- glass:{name:"Glassclan",image:"conservatory.jpg",point:[22,37],inspect:"Plant label",item:"label",inspectText:"Someone planted medicinal leaves where the label says ROSE."},
- rail:{name:"Railclan",image:"rail-station.jpg",point:[34,74],inspect:"Timetable",item:"timetable",inspectText:"The last train was meant to arrive at 6:14. There are no times after that."},
- rust:{name:"Rustclan",image:"scrapyard.jpg",point:[66,77],inspect:"Copper ring",item:"ring",inspectText:"A rusty little ring of metal. Rustclan uses these as offerings."},
- shrine:{name:"Highest tower",image:"highest-tower.jpg",point:[76,12],inspect:"Signal plate",item:"signal",inspectText:"The old characters on the plate read EMERGENCY BROADCAST. Some of the wires still hum."},
- sluice:{name:"Old spillway",image:"sluice.jpg",point:[88,56],inspect:"Water marks",item:"watermarks",inspectText:"A dark line runs around the wall above your head."},
- east:{name:"East road",image:"east-road.jpg",point:[91,88],inspect:"Road marker",item:"road",inspectText:"Beyond the city there are miles of empty road."}
+ street:{name:"City limits",image:"city-limits.jpg",point:[10,83],item:"sign",inspect:"Road sign",inspectText:"The sign welcomes everybody. The gates do not."},
+ glass:{name:"Conservatory",image:"conservatory.jpg",point:[20,35],item:"herb",inspect:"Healing herbs",inspectText:"A small bundle of medicinal leaves. Reedtail seems not to mind."},
+ rust:{name:"Scrapyard",image:"scrapyard.jpg",point:[64,75],item:"scrap",inspect:"Empty prey bones",inspectText:"Nothing left to eat here."},
+ rail:{name:"Railway",image:"rail-station.jpg",point:[34,74],item:"timetable",inspect:"Timetable",inspectText:"The last train was meant to arrive at 6:14."},
+ cemetery:{name:"Cemetery",image:"cemetery.jpg",point:[11,12],inspect:"Read gravestones"},
+ shrine:{name:"Highest tower",image:"highest-tower.jpg",point:[78,12],item:"signal",inspect:"Broadcast plate",inspectText:"EMERGENCY BROADCAST. Some of the wires still hum."},
+ camp:{name:"Towerclan camp",image:"rooftops.jpg",point:[42,22],item:"ledger",inspect:"Patrol ledger",inspectText:"Your description is listed under visitors. Somebody has added a question mark."},
+ crossing:{name:"Roof crossing",image:"roof-crossing.jpg",point:[59,39],item:"marker",inspect:"Roof marker",inspectText:"White chalk marks: unsafe after rain."},
+ sluice:{name:"Old spillway",image:"sluice.jpg",point:[88,55],item:"watermarks",inspect:"Water marks",inspectText:"A dark line runs around the wall above your head."},
+ prison:{name:"Mud chambers",image:"mud-chambers.jpg",point:[40,91]},
+ east:{name:"East road",image:"east-road.jpg",point:[92,88],item:"road",inspect:"Road marker",inspectText:"Beyond the city there are miles of empty road."}
 };
-const artifacts={sign:"Road sign",seed:"Tin seedling",marker:"Chalk roof marker",label:"Plant label",timetable:"Timetable",ring:"Copper ring",signal:"Broadcast plate",watermarks:"Water marks",road:"Road marker",rope:"Cliffspring's spare line",offering:"Signal offering",notice:"Evacuation notice"};
-const n=text=>({who:"",text}), p=(who,text)=>({who,text}),
- c=(text,to,effect={})=>({text,to,effect}),
- s=(lines,next,choices=[])=>({lines,next,choices});
-// Route entries have a map destination. Talking begins at the location, not on the map.
-const route=[
- {place:"street",node:"arrival",talk:"Follow the voice",objective:"Find shelter before dark."},
- {place:"camp",node:"camp_intro",talk:"Talk to Kestralstar",objective:"Meet the leader of Towerclan."},
- {place:"crossing",node:"crossing",talk:"Meet Cliffspring",objective:"Learn the rooftop route."},
- {place:"glass",node:"glass",talk:"Find Reedtail",objective:"Deliver Kestralstar's message to Glassclan."},
- {place:"rail",node:"rail",talk:"Meet Coldsky",objective:"Bring Reedtail's medicine to Railclan."},
- {place:"rust",node:"rust",talk:"Look for Acornburr",objective:"Pick up the missing offering at Rustclan."},
- {place:"shrine",node:"shrine",talk:"Meet Calderasnow",objective:"Take the offering to the highest tower."},
- {place:"camp",node:"evening",talk:"Return to Littlefall",objective:"Report to camp before the night patrol."},
- {place:"sluice",node:"secret",talk:"Follow Littlefall",objective:"Meet Littlefall away from camp.",when:"close"},
- {place:"rail",node:"aftermath",talk:"Look for survivors",objective:"Find out what happened at Railclan."},
- {place:"camp",node:"reckoning",talk:"Face Towerclan",objective:"Return to Towerclan and speak to Kestralstar."},
- {place:"east",node:"departure",talk:"Decide where to go",objective:"Go to the road and decide what comes next."}
+const artifacts={sign:"Saffron City sign",herb:"Healing herb",screw:"Loose screw",scrap:"Prey bones",timetable:"Train timetable",signal:"Broadcast plate",ledger:"Patrol ledger",marker:"Chalk marker",watermarks:"Flood marks",road:"Road marker",offering:"Copper offering",notice:"Evacuation notice"};
+const initialGraves=[
+ {name:"Darkmoon",text:"beloved but not forgotten. A single wilted rose sits atop the stone."},
+ {name:"Gentlestar",text:"55th leader of Rustclan. We will always remember you for your brilliant leadership."},
+ {name:"Pinewing",text:"I miss you."}
 ];
+const n=(text,bg)=>({who:"",text,bg}),p=(who,text)=>({who,text}),c=(text,to,effect={},req=null)=>({text,to,effect,req}),s=(lines,next,choices=[])=>({lines,next,choices});
 const scenes={
- arrival:s([
-  n("The road stops at a broken overpass. A cat comes down the concrete slope."),
-  p("Littlefall","Hey! You alive down there?"),
-  p("Littlefall","Oh, good. I was about to have a very unpleasant conversation with the border patrol."),
-  p("You","Where am I?"),
-  p("Littlefall","Towerclan. Sort of. You're on the bit we haven't fixed yet."),
-  p("Littlefall","Come on. The climb's nasty, but I'll go first. Don't look down.")
- ],null,[c("Thanks. What's your name?","arrival_warm",{bond:1}),c("I can climb on my own.","arrival_cool")]),
- arrival_warm:s([p("Littlefall","Littlefall. Horrible name for a roof cat, right? Don't tell the leader I said that.")],"NEXT"),
- arrival_cool:s([p("Littlefall","All right. I'll be up there if you change your mind.")],"NEXT"),
- camp_intro:s([
-  p("Kestralstar","Stop there. Your paws are cut."),
-  p("Littlefall","Found this one by the overpass. I thought we could spare a nest."),
-  p("Kestralstar","We lost two nests when the west roof gave out. We can spare one more. Where did you come from?"),
-  p("You","Somewhere east."),
-  p("Kestralstar","And why did you leave?"),
-  n("You look at the little cracks in the roof.")
- ],null,[c("I was told to leave.","camp_honest",{reputation:5}),c("I don't want to talk about it.","camp_private"),c("I left on my own.","camp_lie",{reputation:-3})]),
- camp_honest:s([p("Kestralstar","Thank you. That's all I need for now. Littlefall, get them a place to sleep.")],"camp_assign"),
- camp_private:s([p("Kestralstar","Then don't. But if anybody comes looking, you tell me first.")],"camp_assign"),
- camp_lie:s([p("Kestralstar","I see. You'll excuse me if I keep a watch at the gate.")],"camp_assign"),
- camp_assign:s([
-  p("Littlefall","There's a spot next to mine. It's only wet if it rains sideways."),
-  p("Kestralstar","Cliffspring will show you the western roofs. Take this message to Reedtail when you get there."),
-  p("Kestralstar","After that, collect an offering from Rustclan. Calderasnow will be at the highest tower. Be back before nightfall."),
-  p("Kestralstar","Don't use the street. The concrete underneath it is going.")
- ],null,[c("Ask Littlefall to show you your nest first.","nest_chat",{bond:1}),c("Go find Cliffspring.","NEXT")]),
- nest_chat:s([p("Littlefall","Sure. Just move the old leaf off my nest. It is not a mouse."),p("Littlefall","Don't laugh. I thought it was a mouse for like half a day.")],"NEXT"),
- crossing:s([
-  p("Cliffspring","New cat! Right. See that plank? Not that one. That one."),
-  p("Cliffspring","Last cat I sent across the wrong one got stuck in a window frame. Had to go get butter."),
-  p("You","Butter?"),
-  p("Cliffspring","No idea what it is. There was a picture on the box, though."),
-  n("The view from the crossing opens over the city. The railway disappears beneath a long concrete channel."),
-  p("Cliffspring","That's Railclan. They control the dry tunnels. Kestralstar's been trying to get them to let us use the north one."),
-  p("Cliffspring","Want my spare line? Rail cats have a habit of not keeping ladders where you'd like them.")
- ],null,[c("Take the line. Thanks.","crossing_take",{artifact:"rope",reputation:3}),c("Leave it for Cliffspring.","crossing_leave")]),
- crossing_take:s([p("Cliffspring","Good! If you hang upside down, just pretend you're doing it on purpose.")],"NEXT"),
- crossing_leave:s([p("Cliffspring","Fair. Just don't make me come down after you.")],"NEXT"),
- glass:s([
-  p("Reedtail","Don't stand on that. Or that. Definitely not that."),
-  p("Reedtail","...You're not Littlefall."),
-  p("You","Kestralstar sent me."),
-  p("Reedtail","Of course she did. Did she tell you she wants us to move the rail patients up to her camp?"),
-  p("Reedtail","There's a nursery down there, and a bunch of cats with bad lungs. I told her I'd send medicine. Not move them."),
-  p("Reedtail","You can take this bundle to Coldsky. Careful with the yellow leaves. They'll make you sick if you eat them.")
- ],null,[c("Ask if there's enough for all the sick cats.","glass_help",{health:8,reputation:4}),c("Take the bundle and go.","glass_go")]),
- glass_help:s([p("Reedtail","Barely. But it's the first time anyone from Towerclan's asked me that this week."),p("Reedtail","Here, let me look at those paws before you go.")],"NEXT"),
- glass_go:s([p("Reedtail","Right. Don't drop it on a roof. We just ran out of the good stuff.")],"NEXT"),
- rail:s([
-  p("Coldsky","Stay on the platform. No, further back."),
-  p("You","Medicine from Reedtail."),
-  p("Coldsky","Oh."),
-  p("Coldsky","Sorry. We've had a lot of visitors asking about the north tunnel."),
-  p("Coldsky","It's the only way into the city that stays dry in leaf-bare. Towerclan wants it. We said no."),
-  p("Coldsky","They'd stick their patrol at the entrance and tell us who could come and go. No thanks."),
-  n("Several kits race past. Coldsky pretends not to see one steal a feather from their nest."),
-  p("Coldsky","And for the record, that's not my feather.")
- ],null,[c("Give Coldsky the spare line for the emergency ladder.","rail_line",{rescue:true,reputation:5}),c("Ask about the old tunnel instead.","rail_ask")]),
- rail_line:s([p("Coldsky","We could actually use that. The south ladder snapped last moon."),p("Coldsky","I'll put it up tonight. Cheers.")],"rail_end"),
- rail_ask:s([p("Coldsky","Old humans kept water out with the big wall by the tracks. We don't touch it. It's not ours to mess with.")],"rail_end"),
- rail_end:s([p("Coldsky","Acornburr came through earlier. Said someone from Towerclan was picking up an offering. Might as well go see them."),p("Coldsky","If they give you a shiny bit of rubbish, they'll ask for it back in a week.")],"NEXT"),
- rust:s([
-  p("Acornburr","Wait, wait. You from Towerclan?"),
-  p("Acornburr","Good. I found your offering. Took ages. There was a bird. The bird had a very strong opinion about it."),
-  p("You","What's an offering?"),
-  p("Acornburr","Oh. You really are from outside the city."),
-  p("Acornburr","We leave metal things for Starclan on the highest tower. Calderasnow says the wires carry them."),
-  p("Acornburr","I once offered a whole dead pigeon. Don't do that. It sat up there for three days.")
- ],null,[c("Take the copper wire and ask what Starclan says.","rust_ask",{artifact:"offering"}),c("Trade Acornburr a ration for a spare scrap.","rust_trade",{artifact:"offering",supplies:-1,reputation:3})]),
- rust_ask:s([p("Acornburr","Sometimes a word. Sometimes just this awful little screech. He'll show you.")],"NEXT"),
- rust_trade:s([p("Acornburr","Oh! Wait. This is actual food. Wow. Thanks."),p("Acornburr","Please tell him I didn't eat the offering.")],"NEXT"),
- shrine:s([
-  n("The old tower is taller than everything around it. The power lines sing in the wind."),
-  p("Calderasnow","Here. Put it by the little dish. Don't touch the wire."),
-  p("You","Is this how you talk to Starclan?"),
-  p("Calderasnow","Most nights, yes. It's the highest point in the city. The ancestors can hear you better."),
-  p("Calderasnow","You can ask for something. You don't need to tell me what."),
-  n("You set down the copper wire. A faint sound comes from a cracked box by the mast."),
-  n("... evacuation ... north ... all personnel ..."),
-  p("Calderasnow","There. Did you hear it?")
- ],null,[c("Ask if the sound could be humans.","shrine_human",{artifact:"notice"}),c("Say a few words for someone you used to know.","shrine_quiet",{artifact:"notice"}),c("Listen without making a wish.","shrine_listen",{artifact:"notice"})]),
- shrine_human:s([p("Calderasnow","Maybe. There's a notice inside the box. They were told to leave the low streets."),p("Calderasnow","Could be the last thing anyone here ever said. I don't know. I still come up.")],"shrine_end"),
- shrine_quiet:s([p("Calderasnow","... I'll give you a minute.")],"shrine_end"),
- shrine_listen:s([p("Calderasnow","Some cats hear a voice and some hear static. Don't let anyone tell you which one you're meant to hear.")],"shrine_end"),
- shrine_end:s([p("Calderasnow","Tell Kestralstar the offering's done. And if you see Littlefall, tell him I want that old key back."),p("Calderasnow","Never lends anything to anyone. Suddenly he's asking me for keys. Bloody strange.")],"NEXT"),
- evening:s([
-  p("Littlefall","You're back! I saved you the good bit of the mouse."),
-  p("Littlefall","Cliffspring said you didn't fall, so that's a nice bonus."),
-  n("Littlefall is sitting apart from the others. A small metal key sticks out of his nest."),
-  p("Littlefall","Kestralstar's got me doing something tonight. Later than usual.") 
- ],null,[c("Sit with him. Ask if he's all right.","evening_close",{bond:1}),c("Thank him for the food and head to your nest.","evening_distant",{hunger:-20})]),
- evening_close:s([p("Littlefall","I'm fine. No, that's a lie. I'm not really."),p("Littlefall","You know how, when you've agreed to do something, it feels stupid to change your mind halfway through?"),p("Littlefall","I could use a walk. Just us.")],null,[c("Go with him. You can talk privately.","confide",{bond:1,asked:true}),c("Give him some space.","evening_distant")]),
- evening_distant:s([n("You turn in for the night. Littlefall isn't in his nest when you wake."),n("At dawn, bells ring from the old tunnel. Cats are calling for help.")],"FLOOD"),
- confide:s([p("Littlefall","Come on, then. Not here. There's somewhere I need to go.")],"CHECK"),
- confide_locked:s([p("Littlefall","Actually... sorry. It's clan business. I shouldn't have asked."),p("Littlefall","I'll be back later. Go to bed, yeah?"),n("At dawn you wake to calls rising from the low streets.")],"FLOOD"),
- secret:s([
-  p("Littlefall","Okay. Before you say anything, just let me finish."),
-  p("Littlefall","Kestralstar's been planning this for moons. Railclan won't give us the north tunnel. Our roofs won't last another winter. Kestralstar wants the elders down in the north tunnel before leaf-bare."),
-  p("Littlefall","We're going to open the spillway. The water goes into the rail dens. Then they'll have to come up to us. The north tunnel stays above the water."),
-  p("You","There are kits down there."),
-  p("Littlefall","I know. I was supposed to move them first. Coldsky wouldn't let our patrol in."),
-  p("Littlefall","Kestralstar says it'll look like the old wall failed. She's got the camp ready for refugees already."),
-  p("Littlefall","Look, I know what this sounds like. But if I don't do it, she'll send somebody else tomorrow."),
-  p("You","Then don't do it."),
-  p("Littlefall","I can't just walk back in there. I promised her."),
-  n("Littlefall moves towards the gate. He doesn't look back."),
-  p("Littlefall","Go home. Please.")
- ],null,[c("Stop him. If he won't turn back, kill him.","stop",{kill:true}),c("Let him go through with it.","allow",{allow:true})]),
- stop:s([
-  n("You catch Littlefall before he reaches the gate."),
-  p("Littlefall","Hey. Wait—"),
-  n("He fights to get past you. When it ends, the gate is still shut."),
-  n("Littlefall lies still on the cold floor. You wait for him to get up."),
-  n("He doesn't.")
- ],"DRY"),
- allow:s([
-  n("You step aside."),
-  p("Littlefall","... Thanks."),
-  n("You hear the old mechanism shift. Then the water comes."),
-  p("Littlefall","Oh, stars. That's faster than she said.")
- ],"FLOOD"),
- aftermath_dry:s([
-  p("Coldsky","What's happened to you?"),
-  p("You","The spillway. Don't let anyone touch it."),
-  p("Coldsky","Right. Slow down. Who sent you?"),
-  p("Reedtail","Coldsky, get the kits out of here. Even if nothing happens, I want them on higher ground."),
-  n("Cliffspring appears at the end of the platform, out of breath."),
-  p("Cliffspring","Littlefall missed his shift. Kestralstar's tearing the camp apart. ... Have you seen him?")
- ],null,[c("Tell them what happened.","dry_truth",{reputation:-8}),c("Say he won't be coming back.","dry_quiet",{reputation:-4})]),
- dry_truth:s([p("Cliffspring","... No. No, that can't be right."),p("Coldsky","Get them somewhere safe. We'll deal with it upstairs.")],"NEXT"),
- dry_quiet:s([p("Cliffspring","What does that mean? What do you mean?"),p("Reedtail","Come on. We're going up now.")],"NEXT"),
- aftermath_flood:s([
-  n("The platform is gone. Acornburr is standing on a broken bench with a wet bundle of herbs."),
-  p("Acornburr","Have you seen Coldsky? I keep calling and nobody's answering."),
-  p("Reedtail","Acornburr, bring that over here. Carefully."),
-  p("Reedtail","The water went through the sleeping dens. We've got cats on the other side. We need somewhere for them to stay.")
- ],"FLOOD_BRANCH"),
- flood_saved:s([p("Coldsky","We're over here! The line held. Get the little ones off the bench first."),p("Acornburr","OH. Oh, thank the stars. I thought—"),p("Coldsky","Not yet. We've got cats missing. Help Reedtail.")],"flood_end"),
- flood_lost:s([p("Acornburr","Coldsky said they'd come back for me. They went back down for the kits."),p("Reedtail","We looked. I'm sorry, kid."),n("Acornburr puts the wet herbs down and stares at the water.")],"flood_end"),
- flood_end:s([p("Cliffspring","Towerclan's letting everybody in. Come on. I'll take you up the roofs."),p("Reedtail","I need to count who's missing before we leave.")],"NEXT"),
- reckoning_dry:s([
-  p("Kestralstar","I know what happened at the gate."),
-  p("Kestralstar","Littlefall was my deputy. I trusted him to do what was necessary."),
-  p("You","You sent him."),
-  p("Kestralstar","I did. Railclan were told about the danger. They chose to keep their tunnels."),
-  p("Cliffspring","You didn't tell them you were going to open it."),
-  p("Kestralstar","No. I didn't."),
-  n("For a moment, no one speaks."),
-  p("Kestralstar","The gate stays shut. We will find another way. I am not sending another cat down there tonight.")
- ],null,[c("Tell the others exactly what Kestralstar planned.","dry_public",{public:true}),c("Leave without another word.","dry_leave")]),
- dry_public:s([p("Cliffspring","You better tell the whole clan, then. Not just us."),p("Kestralstar","Fine. Call them together.")],"NEXT"),
- dry_leave:s([p("Kestralstar","I won't stop you. There's food by the stairs.")],"NEXT"),
- reckoning_flood:s([
-  n("Rail cats fill the old stairwell. Every nest is occupied."),
-  p("Kestralstar","Reedtail, take the east room. Cliffspring, get the patrol off the roof. They can sleep later."),
-  p("Acornburr","Did you know the wall was going to break?"),
-  p("Kestralstar","I knew there was a risk. We prepared."),
-  p("Cliffspring","We prepared for a flood that hadn't happened yet?"),
-  p("Littlefall","Kestralstar. We need to talk."),
-  p("Kestralstar","Later.")
- ],"RECKON_BRANCH"),
- reckoning_known:s([p("You","It wasn't the wall. You did it."),p("Littlefall","... Yeah. I did."),p("Kestralstar","Littlefall."),p("Littlefall","No. They're right. I did.")],null,[c("Tell the refugees what really happened.","flood_public",{public:true}),c("Say nothing more. Walk away.","flood_leave")]),
- reckoning_unknown:s([p("Acornburr","Why'd we have all the nests ready?"),p("Littlefall","... We had a warning."),n("He doesn't look at you."),p("Cliffspring","Then why didn't Railclan?")],null,[c("Ask Kestralstar to explain herself.","flood_question",{reputation:3}),c("Walk away.","flood_leave")]),
- flood_public:s([p("Kestralstar","I will answer for my decisions. Littlefall, take the patrol outside."),p("Littlefall","I'm not taking a patrol. I'm staying here.")],"NEXT"),
- flood_question:s([p("Kestralstar","When the patients are settled, we will hold a gathering."),p("Acornburr","That's not an answer.")],"NEXT"),
- flood_leave:s([n("The deputy tries to catch your eye. You keep walking.")],"NEXT"),
- departure:s([
-  n("The road east is still there. So is the city behind you."),
-  n("You don't know whether the cats who sent you away are waiting for you."),
-  n("For the first time in a long while, nobody is telling you which way to go.")
- ],null,[c("Stay in the city and help rebuild.","END",{home:"stay"}),c("Take the road back east.","END",{home:"return"}),c("Leave both territories behind.","END",{home:"wander"})])
+ intro:s([n("A lost cat comes to the edge of a faraway city…"),n("Welcome to Saffron City! We welcome you.","road-sign.jpg"),n("You have been travelling for four days since your banishment."),n("You need food. Somewhere to sleep would be nice too."),n("Two paths diverge in front of you.")],null,[c("Botanical conservatory","@map",{phase:"explore",goal:"glass"}),c("Scrapyard","@map",{phase:"explore",goal:"rust"})]),
+ glass_intro:s([
+ n("It smells like lilies. Purple flowers grow between the trees. Some dead prey lie beside them."),
+ n("A spotted cat sits alone, grinding something. He doesn't look up."),
+ p("You","Where am I?"),
+ p("Reedtail","This is the botanical garden."),
+ n("He's chewing a strange grass. His pupils are enormous."),
+ p("You","What are you eating?"),
+ n("He carries on grinding herbs. Then his nose twitches."),
+ p("Reedtail","You smell very lovely! Where are you from?"),
+ p("You","A forest. I've been travelling for a long time."),
+ p("Reedtail","I haven't heard of a forest."),
+ p("You","It's very far away."),
+ p("Reedtail","... That sounds wonderful. Barely any trees here. And the ones we have are mostly in pots."),
+ n("He looks at you for a little too long."),
+ p("You","Where can I go from here?"),
+ p("Reedtail","Glassclan's here. Then there's Rustclan, Railclan and Towerclan. Don't eat anything with blue spots.")
+ ],null,[c("Thank him. Ask about the plants.","glass_plants",{bond:{Reedtail:1}}),c("Leave him to his work.","glass_done")]),
+ glass_plants:s([p("Reedtail","Oh! Plants! Right. This one helps with wounds. That's why I put it there."),p("Reedtail","Wait. Did I already tell you that?")],"glass_done"),
+ glass_done:s([n("He returns to his work. A little bundle of healing leaves sits beside his paws.")],"@map",[]),
+ rust_intro:s([n("You step on a screw. Take it?")],null,[c("YES","rust_attack",{item:"screw"}),c("NO","rust_attack")]),
+ rust_attack:s([n("A tall white cat springs from a heap of metal."),p("You","What the—"),p("Calderasnow","Prepare to die!!!")],"@fight"),
+ rust_win:s([n("The white cat falls to the ground. He's terribly thin."),n("The scrapyard is full of little bones. You haven't seen a single mouse."),p("Acornburr","Calderasnow. Who's this?"),p("Calderasnow","A rogue..."),p("You","I came in peace. I've been travelling for four days."),p("Acornburr","You're not welcome in Rustclan. Our leader says we chase off any cat who crosses the border."),p("You","He's starving. You're still making him fight?"),p("Acornburr","It's the rule."),n("You step back across the border. Acornburr looks satisfied."),n("He looks at Calderasnow, then walks away.")],null,[c("Use the healing herb.","rust_heal",{}, {item:"herb"}),c("Leave him for now.","@wounded")]),
+ rust_wait:s([n("Calderasnow is breathing shallowly. He watches you, too tired to move.")],null,[c("Use the healing herb.","rust_heal",{}, {item:"herb"}),c("Leave him for now.","@map")]),
+ rust_heal:s([n("You put the medicine where Reedtail told you. After a while, Calderasnow gets up."),p("Calderasnow","... Why?"),p("You","You looked like you needed it."),n("He looks at you a moment, then runs into the yard.")],"@healed"),
+ rail_mourn:s([n("A Rustclan patrol passes you on the way to the railway. You ask about the white cat."),n("Calderasnow died before anyone came back for him.")],"rail_intro"),
+ rail_intro:s([n("An abandoned railway stretches into a black tunnel. Something moves in the bushes."),p("Coldsky","Hello, stranger. Which clan are you from?"),p("You","A faraway forest."),p("Coldsky","Forest. Is that a clan?"),p("You","No. It's a place with trees."),p("Coldsky","We've got three. Don't get excited. Two are dead."),n("A drop of black water hits the platform. Coldsky kicks a metal plate over the puddle."),p("Coldsky","Mind your paws. The water's foul. Winter's worse. It freezes the ladders."),p("Coldsky","See this? Steel. Good steel. Nothing grows on it if you keep it clean.")],null,[c("Offer the screw from the scrapyard.","rail_screw",{bond:{Coldsky:2},flag:"railHelp"},{item:"screw"}),c("Help her move a loose plate.","rail_help",{bond:{Coldsky:1},flag:"railHelp"}),c("Ask about the city.","rail_city")]),
+ rail_screw:s([p("Coldsky","Where'd you find that? Fits my plate. Huh. Thanks, forest cat.")],"rail_city"),
+ rail_help:s([p("Coldsky","Careful. ... There. Better. You can stay on this bit.")],"rail_city"),
+ rail_city:s([p("Coldsky","Towerclan owns the roofs. Got all the dry ground, still wants the north tunnel."),p("Coldsky","We don't need a ruler. We need a winter that doesn't kill us."),p("Coldsky","You should go up to the highest tower if you want to understand this place. There's usually a Rustclan cat there.")],null,[c("Promise to come back and help.","rail_promise",{bond:{Coldsky:1}}),c("Thank her and leave.","@shrine")]),
+ rail_promise:s([p("Coldsky","Don't make promises you can't keep. But... all right.")],"@shrine"),
+ shrine_cal:s([n("The highest building in the city hums. A copper offering sits under the power lines."),p("Calderasnow","YOU!"),p("Calderasnow","Oh. Sorry. I thought— never mind."),p("Calderasnow","You put something metal down here. Starclan hears it through the wires."),p("You","How do you know?"),p("Calderasnow","Gentlestar told me. And then... well. He's dead. I don't know if it still works."),n("A cracked box spits out a strange noise. ... evacuation ... north ..."),p("Calderasnow","Sometimes they sound like that.")],null,[c("Stay and listen with him.","shrine_cal_warm",{bond:{Calderasnow:1},item:"notice"}),c("Ask about the old recording.","shrine_cal_end",{item:"notice"})]),
+ shrine_cal_warm:s([p("Calderasnow","You don't have to say anything. I just... usually do this alone.")],"shrine_cal_end"),
+ shrine_cal_end:s([p("Calderasnow","Towerclan's camp is up that way. They're very good at asking questions. Don't tell them everything.")],"@tower"),
+ shrine_reed:s([p("Reedtail","Oh! Hello again. Or just hello. Have we met?"),p("Reedtail","Calderasnow used to leave copper here. For Starclan. The wires make funny sounds."),n("A cracked box whispers: evacuation ... north ..."),p("Reedtail","Maybe it's the humans. Maybe it's cats up there. I like to think somebody listens."),p("Reedtail","Towerclan's up the roofs. Be careful with your words there.")],"@tower"),
+ tower_intro:s([p("Kestralstar","Welcome. We've heard a forest cat has been visiting the lower city."),p("You","Already?"),p("Kestralstar","We keep track of visitors. It's for everyone's safety."),p("Kestralstar","I'm Kestralstar. You'll have a warm nest here. Cliffspring will show you which roofs are safe."),p("Kestralstar","Why did you leave the forest?")],null,[c("I was told to leave.","tower_end"),c("Tell her part of the terrible thing you did.","tower_reveal",{exposure:1}),c("I would rather not say.","tower_end")]),
+ tower_reveal:s([p("You","I told some cats a place was safe. I knew it wasn't. They trusted me."),p("Kestralstar","I see. Thank you for telling me."),n("Her expression doesn't change. She makes a small mark in a ledger.")],"tower_end"),
+ tower_end:s([p("Kestralstar","Enjoy your stay. If Reedtail offers you anything, ask what it is before you eat it.")],"@cliff"),
+ cliff_intro:s([p("Cliffspring","Right. Roofs. Step where I step."),n("A piece of concrete falls into the street below."),p("Cliffspring","... I meant to do that. Very educational."),p("Cliffspring","All right, I hate this building. Can we go round? The patrol ledger says it's safe. The building has not read the ledger.")],null,[c("Help her find a safer route.","cliff_warm",{bond:{Cliffspring:2},flag:"roofHelp"}),c("Tell her she should follow the rules.","cliff_end")]),
+ cliff_warm:s([p("Cliffspring","Finally. A cat with a brain. Take the other end of this plank, will you?")],"cliff_end"),
+ cliff_end:s([p("Cliffspring","You look like you've got a story. Not the fun kind.")],null,[c("Tell her about what happened in the forest.","cliff_past",{bond:{Cliffspring:1},exposure:1}),c("Tell her about the long walk instead.","cliff_walk",{bond:{Cliffspring:1}}),c("Change the subject.","@little")]),
+ cliff_past:s([p("You","Some cats got hurt because I lied to them. I knew what could happen."),p("Cliffspring","Oh. ... I don't know what to say to that."),p("Cliffspring","I'll be honest. Kestralstar asks me to write down anything unusual. I don't like lying to you.")],"@little"),
+ cliff_walk:s([p("Cliffspring","Four days? Without a proper roof? I would've complained every single step.")],"@little"),
+ little_intro:s([p("Littlefall","New cat! I made it down three floors without using the stairs. Want to see?"),p("You","... No."),p("Littlefall","Good call. Kestralstar says the stairs are for cats who want to live."),p("Littlefall","You seen the other clans yet? Bet they were lovely."),p("Littlefall","Sorry. That came out stupid. Want to sit?")],null,[c("Sit with him and share a meal.","little_warm",{bond:{Littlefall:2},hunger:-12}),c("Tell him about the forest incident.","little_past",{bond:{Littlefall:1},exposure:1}),c("Go back to your nest.","@politics")]),
+ little_warm:s([p("Littlefall","I saved the bit you actually eat. Not the tail. I know, devastating."),p("Littlefall","You're not from here. It's nice talking to somebody who doesn't already know me.")],"@politics"),
+ little_past:s([p("You","I let somebody take the blame for what I did. That's why they sent me away."),p("Littlefall","Oh. That's... a lot."),p("Littlefall","I'll keep it quiet. I mean, unless I'm asked. Sorry. That's how it works here.")],"@politics"),
+ reed_politics:s([p("Reedtail","There are three patients in the fern bed. Or four. One is a plant."),p("Reedtail","Our leader hasn't been here in moons. Everyone takes whatever herb they fancy. We've had two cats collapse this week. Nobody's keeping track of what they've taken."),p("You","Can you organise the medicines?"),p("Reedtail","I can. If somebody helps me remember who's had what.")],null,[c("Help him sort the herbs and prepare a supply rota.","reed_help",{bond:{Reedtail:2},flag:"glassSupport"}),c("Leave him to it.","@map",{flag:"glassDone"})]),
+ reed_help:s([p("Reedtail","A label! Why didn't I think of a label?"),p("Reedtail","Tell the other clans we'll share medicine if they share food.")],"@map"),
+ rail_politics:s([p("Coldsky","Back again. The leak's gotten worse."),p("Coldsky","I've got a list of dry platforms. Could use cats to move the kits. Towerclan won't let us up without a permit.")],null,[c("Offer to negotiate open access to dry ground.","rail_support",{bond:{Coldsky:2},flag:"railSupport"}),c("Leave the problem to Railclan.","@map",{flag:"railDone"})]),
+ rail_support:s([p("Coldsky","If you can make them listen, I'll bring everyone to a meeting. No tunnel tolls. No guards deciding who's worth saving.")],"@map"),
+ rust_politics:s([p("Brassstar","No extra mouths! No visits! And no questions about the food pile."),p("Acornburr","Our leader's orders."),p("You","There isn't any food pile."),p("Brassstar","Then stop looking at it."),p("Acornburr","... Right."),n("The leader disappears behind the scrap wall.")],null,[c("Offer a food-sharing agreement with the other clans.","rust_support",{bond:{Acornburr:1},flag:"rustSupport"}),c("Ask Calderasnow how he feels about his leader.","cal_private",{}, {alive:"Calderasnow"}),c("Leave the clan to its rules.","@map",{flag:"rustDone"})]),
+ rust_support:s([p("Acornburr","Cross-clan prey? That's not..."),p("Acornburr","Fine. If they bring food, I'll talk to Brassstar. Don't make me regret this.")],"@map"),
+ cal_private:s([p("Calderasnow","He sent me to fight you with nothing in my stomach."),p("Calderasnow","I wanted to be a good warrior. I don't know what that means now."),p("Calderasnow","Some days I think I'll leave. Then I look at the yard and I can't.")],null,[c("Tell him he can leave without hurting anyone.","cal_leave",{bond:{Calderasnow:1},companion:true,flag:"rustDone"},{bond:["Calderasnow",3]}),c("Push him toward a violent overthrow.","cal_kill",{companion:true,kill:"Brassstar",harm:2,flag:"rustDone"},{bond:["Calderasnow",3]}),c("Listen and offer to arrange a food-sharing agreement.","cal_support",{bond:{Calderasnow:1},flag:"rustSupport"}),c("Let him make his own decision.","@map",{flag:"rustDone"})]),
+ cal_leave:s([p("Calderasnow","I can just... go?"),p("Calderasnow","Okay. I'll go with you when you leave. I want to see a tree that isn't in a pot.")],"@map"),
+ cal_kill:s([n("You leave him with your suggestion. By morning, Brassstar is dead."),p("Calderasnow","I did it. I thought I'd feel something different."),p("Calderasnow","Can we go? Please.")],"@map"),
+ cal_support:s([p("Calderasnow","Food first. Yeah. Maybe we should try food first.")],"@map"),
+ cliff_politics:s([p("Cliffspring","Kestralstar wants me to mark the west roof safe. It isn't."),p("Cliffspring","I signed one of those reports last winter. A cat died. I'm not doing it again.")],null,[c("Back her plan for open inspections and a public council.","cliff_reform",{bond:{Cliffspring:1},flag:"roofSupport"}),c("Turn her anger against Kestralstar.","cliff_coup",{kill:"Kestralstar",harm:2,flag:"roofSupport"},{bond:["Cliffspring",3]}),c("Stay out of it.","@map",{flag:"roofDone"})]),
+ cliff_reform:s([p("Cliffspring","Good. Everyone gets to see the real reports. Even if Her Great Majesticness doesn't like it.")],"@map"),
+ cliff_coup:s([n("Cliffspring takes your words to heart. A fight breaks out in the leader's den."),n("Kestralstar is dead when the patrol arrives."),p("Cliffspring","I wanted her to stop. This wasn't..."),p("Cliffspring","Don't tell me this makes me a good leader.")],"@map"),
+ grave_little:s([n("Littlefall is standing beside Darkmoon's stone. He didn't bring a flower."),p("Littlefall","That's my sister. Older than me."),p("Littlefall","She drowned during the last fight over the roofs. Everyone wanted high ground. Nobody wanted her."),p("Littlefall","Sorry. Not really a fun visit, is it?")],null,[c("Sit beside him without making excuses.","grave_warm",{bond:{Littlefall:2},flag:"graveTalk"}),c("Ask whether he blames the lower clans.","grave_anger",{bond:{Littlefall:1},flag:"graveTalk"}),c("Leave him alone.","@map",{flag:"graveTalk"})]),
+ grave_warm:s([p("Littlefall","Thanks. You can stay. Just for a bit.")],"@map"),
+ grave_anger:s([p("Littlefall","Yes. I do. Every time they say it wasn't their fault."),p("Littlefall","I know. I sound awful.")],"@map"),
+ final_intro:s([n("The city goes quiet. The river is high tonight."),n("Littlefall has left his nest. You see his tracks heading towards the spillway.")],"@final"),
+ secret:s([p("Littlefall","You followed me."),p("Littlefall","Darkmoon had nowhere to go. The ground clans fought us for the roofs and she drowned."),p("Littlefall","I found the old gates. If the low city floods, Towerclan will be the only clan on dry ground."),p("You","That includes the nursery. All of them."),p("Littlefall","I know."),p("Littlefall","I thought I'd feel better saying it out loud.")],null,[c("Bring the clans together. Tell him there is another way.","peace",{flag:"peace"},{coalition:true}),c("Refuse to help. Ask him to come back with you.","mercy",{flag:"mercy"},{bond:["Littlefall",4],flag:"roofSupport"}),c("Exploit his grief and turn him against himself.","little_tragedy",{kill:"Littlefall",harm:3}),c("Let him carry out his plan.","flood",{harm:3})]),
+ peace:s([p("You","Coldsky, Reedtail, Rustclan. They agreed to talk. Cliffspring will open the reports."),p("Littlefall","... And what, Darkmoon just didn't matter?"),p("You","She mattered. So do the cats still here."),n("He steps away from the gate. The council meets before dawn."),p("Littlefall","I'm not promising I won't be angry tomorrow. But I'm coming.")],"@peace"),
+ mercy:s([p("Littlefall","I don't know what I'm supposed to do now."),p("You","Come back. We can deal with it in the morning."),n("He lets go of the gate. No one dies at the spillway tonight.")],"@peace"),
+ little_tragedy:s([n("You use what he told you in confidence. Littlefall leaves before dawn."),n("Littlefall dies by suicide before dawn. The gate remains closed."),n("The city is spared, but there is no clean way to tell the story of what you did.")],"@peace"),
+ flood:s([n("The water comes before morning. The railway disappears first, then the gardens and scrapyard."),n("From the roofs, the city looks like a lake. No voices come from below."),p("Littlefall","... We made it."),n("He looks down. You don't reply.")],"@flood"),
+ flood_unseen:s([n("The bells start at midnight. By dawn the low city is gone."),n("Littlefall returns to Towerclan. He tells nobody where he has been."),n("You realise the city has changed while you were sleeping.")],"@flood"),
+ detention:s([n("A patrol stops you at the stairwell."),p("Kestralstar","We've received enough reports. I cannot allow someone like you to move freely through the city."),p("You","They told you?"),p("Kestralstar","They were doing their duty."),n("You are taken down to Railclan's muddy chambers. The iron door shuts.")],"@prison"),
+ prison:s([n("Water drips from the ceiling. Your paws sink into mud."),n("You thought telling the truth might make someone understand. Instead, it became another report.")],null,[c("Ask Coldsky to hear you out.","prison_escape",{}, {bond:["Coldsky",3]}),c("Remain in the chamber.","@detained")]),
+ prison_escape:s([p("Coldsky","I read the report. I'm not saying what you did was fine."),p("Coldsky","But you helped us. And this isn't Towerclan's prison. Come on."),n("She opens the door. You're free, but Towerclan knows you've escaped.")],"@escaped"),
+ departure:s([n("You stand at the same road where you first entered Saffron City."),n("It would be easy to say the city made you this way. You know that's not the whole truth.")],null,[c("Stay and try to repair what remains.","@end",{home:"stay"}),c("Return to the forest and face the past.","@end",{home:"return"}),c("Leave both places behind.","@end",{home:"wander"})])
 };
 const endings={
- stop:{title:"An empty nest",text:"Railclan keeps its tunnels. Littlefall's nest is left empty for a long time. When cats ask what happened, nobody gives quite the same answer."},
- floodSaved:{title:"The waterline",text:"The lower dens never dry. The survivors sleep above the street. Coldsky takes the first patrol back to the platform when the water settles."},
- floodLost:{title:"The last train",text:"The lower dens never dry. Reedtail keeps a list of the missing. Acornburr leaves a piece of copper on the highest tower for Coldsky."}
+ peace:{title:"The morning after",text:"The low city still stands. There are leaks, empty nests and arguments at the council. Nothing is fixed in a single night."},
+ flood:{title:"Above the water",text:"Towerclan survives on the roofs. The other three territories are gone. The silence below is not peace."},
+ tragedy:{title:"A name on a stone",text:"The gates remain closed. Littlefall's name is added to the cemetery. The city is alive, but the choice that saved it is not something you can undo."},
+ detained:{title:"The muddy chambers",text:"You remain behind the iron door. The city continues without you. You never learn whether it gets better."},
+ escaped:{title:"Outside the ledger",text:"You slip away from Towerclan's records. The city is still full of problems. For now, it has one fewer prisoner."}
 };
-root.EXILE_STORY={cats,places,artifacts,route,scenes,endings};
+root.EXILE_STORY={cats,places,artifacts,initialGraves,scenes,endings};
 })(globalThis);

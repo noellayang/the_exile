@@ -1,64 +1,47 @@
-# THE EXILE — rework
-An original pixel-story game featuring the seven supplied cats. A hundred winters after humans left the city, a stranger finds shelter on Towerclan's roofs.
+# THE EXILE — Saffron City (v3)
 
-## Play / publish
-Open `index.html` directly in a modern browser. No installation, build step, external font or network request is needed.
-For GitHub Pages, upload the **contents** of this project folder to the repository root, replacing the previous game's files. In Settings > Pages, deploy from the main branch and / (root). The old game's local saves are intentionally separate from this rewrite.
+A full-screen, original pixel-style feline adventure. Begin at the city limits, explore a botanical conservatory or scrapyard, and discover a city whose four clans are struggling to survive. Your choices can reshape its government, friendships, habitats, and future.
+
+## Run / publish
+Open index.html in a modern browser. No build tools, installs, external fonts, or network requests are needed. To publish on GitHub Pages, upload the **contents** of this folder at your repository root (replace the older files), then deploy the main branch and / (root). Version 3 uses a separate local save key so the previous game's save is not loaded into this substantially different story.
 
 ## Controls
-- Click a highlighted destination on the city map to travel. Locked destinations cannot be visited until the story unlocks them.
-- At a location, click TALK to begin the required encounter or LOOK to investigate the scenery. You can revisit previously unlocked locations.
-- Use NEXT, Space or Enter to advance. Click a choice or use its number.
-- MAP (or M) returns to exploration; BAG shows your items, hunger, health, standing and relationship with Littlefall. Eat or rest when needed.
-- The bag and menu are accessible during dialogue; travel is disabled while a scene is in progress.
-- Progress is saved automatically using localStorage. Local file saving depends on browser support; GitHub Pages or a local static HTTP server is recommended.
+- Map: click available territories, then interact with a highlighted encounter or object.
+- NEXT / Space / Enter: advance dialogue. Choose with mouse or displayed number.
+- Combat: SCRATCH is reliable, BITE is riskier, GUARD reduces the incoming hit. A loss opens the dark death screen and restart option.
+- CATS: biographies are unlocked only when cats speak to you. The descriptions contain public facts rather than hidden personality profiles. A close friendship or confirmed death is shown after it occurs.
+- BAG: food, health, hunger and collected objects. Rest in camp, eat a ration if needed.
+- CEMETERY: visit its map location and read the stones. The three original inscriptions are present from the start; confirmed deaths add names automatically.
+- Progress is saved locally. If file:// storage is restricted by your browser, use GitHub Pages or a local static HTTP server.
 
-## What's different
-The old multi-panel layout and daily task system have been replaced by full-scene exploration with a city map, location hotspots, large original cat portraits, a black player silhouette, a locally embedded pixel font and short conversations. The main story visits every character and introduces Towerclan, Glassclan, Railclan, Rustclan and the highest tower's offering ritual. Consequential choices alter relationships and later scenes. The exile's past is left deliberately ambiguous.
+## Structure
+- index.html, style.css: game screen, pixel layout, menus and combat interface.
+- story.js: original narrative, biographies, locations, memorials and branching dialogue.
+- game.js: state machine, map, inventory, friendship, combat, deaths and saves.
+- assets/cats: all seven supplied transparent WebP portraits, displayed directly without runtime background removal.
+- assets/backgrounds: replaceable original JPG scenery, 960×540.
+- assets/ui: player silhouette and original pixel font.
+- tools: optional art generators. Do not run over your replacement artwork.
+- tests: state engine and DOM interaction harness.
 
-A close relationship unlocks an otherwise inaccessible encounter. Choices can change whether a location is flooded and whether cats survive. The final decision about the exile's future varies the epilogue.
+## Scenery
+All prior filenames remain. Distinct new versions of conservatory.jpg, scrapyard.jpg, rail-station.jpg and city-map.jpg feature purple flowers, rusty containers/cranes, cold tunnels, and an overhead map with recognizable territory landmarks. New scenes:
+- road-sign.jpg — sign close-up
+- cemetery.jpg / cemetery-night.jpg — graveyard
+- mud-chambers.jpg — detention site
+- glass-flooded.jpg / scrap-flooded.jpg / rail-flooded.jpg — changing territories
+- city-map-flooded.jpg — changing map
 
-## Files
-- `index.html` entry point
-- `style.css` full-screen game layout, pixel typography, dialogue, map
-- `story.js` dialogue, characters, route steps, map positions, outcomes
-- `game.js` state engine, UI, travel, inventory, relationships, save and branching
-- `portrait-data.js` exact supplied JPEG bytes embedded for direct-file sprite rendering
-- `assets/cats/` original, unmodified supplied illustrations
-- `assets/ui/` original player silhouette and pixel font
-- `assets/backgrounds/` original pixel-art JPGs (not blank placeholders)
-- `tests/` engine and UI-harness tests
-- `tools/` optional asset generators (not required to run the game)
+The old roof-night.jpg, highest-tower.jpg, roof-crossing.jpg are retained, and the seven original character portraits have been replaced with the supplied transparent WebP versions. Brassstar is an added narrative role with no supplied portrait; his lines appear as text. Change his name or add a portrait if desired.
 
-## Replace scenery
-All background files are ordinary 960×540 JPGs. You can replace any with your own art at the same filename. The background fills the screen and crops to the viewport; a 16:9 composition works best. The map image is stretched to fit its panel and labels use percentage coordinates.
+## Content note / creative decisions
+Includes non-graphic fictional deaths, abuse of trust, and a suicide-related tragedy. The latter is written as an off-screen outcome, not as a method or step-by-step persuasion sequence; there is an alternative non-lethal resolution. Calderasnow's personality is expressed through fluctuating emotion, fear, trust, and impulsiveness rather than equating a diagnosis with violence.
 
-| File | Scene |
-|---|---|
-| title-city.jpg | title screen |
-| city-limits.jpg | entrance into the city |
-| city-map.jpg | navigable overhead map |
-| rooftops.jpg | Towerclan camp |
-| roof-night.jpg | Towerclan camp in the evening |
-| roof-crossing.jpg | Cliffspring's crossing |
-| conservatory.jpg | Glassclan |
-| rail-station.jpg | Railclan, dry |
-| rail-flooded.jpg | Railclan, after flooding |
-| scrapyard.jpg | Rustclan |
-| highest-tower.jpg | offerings and power lines |
-| sluice.jpg | old spillway |
-| sluice-flooded.jpg | flooded spillway |
-| east-road.jpg | departure |
-| school.jpg, growing-beds.jpg, canteen.jpg | reserve artwork for future scenes |
-
-The seven cat JPEGs are shown large rather than in picture frames. The game composites their edge-connected white backgrounds away at runtime, without changing the source illustrations. If you replace the original cat images, run `python tools/embed_portraits.py` to refresh the offline embedded bytes. The CSS image-blend fallback remains functional if canvas rendering isn't available.
-
-The original pixel backgrounds and player silhouette were generated by `tools/make_scenery.py` (requires Pillow only if regenerating artwork). `tools/make_font.py` makes the original local font (requires FontTools only if regenerating). Do not run these scripts over replacement art unless you want to regenerate the included scenery.
+The opening uses four days consistently (the supplied draft mentioned both four days and four moons). Brassstar is a provisional name for the unspecified current Rustclan leader. The author's requested secret personality traits are not exposed to players as biography fields.
 
 ## Tests
-Run with Node.js (not required to play):
-```
-node tests/story.test.js
-node tests/ui.test.js
-```
-The route tests cover all 18 combinations of closeness, Littlefall's decision, the rescue choice and departure; check that all seven cats appear, death and flooding states are consistent, map locks work, artifacts exist, and state serializes. The DOM harness checks UI wiring, map exploration and resuming a saved game. A real browser visual check is still recommended before public release.
+Run:
+    node tests/story.test.js
+    node tests/ui.test.js
+
+Routes checked: both introductory paths, successful/failed combat, hidden healing, all three major political tragedies, companion, peaceful coalition, detention and escape, map flood variants, discovered biographies and save restoration. A full real-browser visual check remains recommended (the local Chromium executable was unavailable during development).

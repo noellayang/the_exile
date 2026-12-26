@@ -2,56 +2,58 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 require("../story");require("../game");
 const D=globalThis.EXILE_STORY,E=globalThis.EXILE_ENGINE;
-const controls=new Set(["NEXT","CHECK","FLOOD","DRY","FLOOD_BRANCH","RECKON_BRANCH","END"]);
-const incoming=new Set();
+const ctl=new Set(["@map","@fight","@wounded","@healed","@shrine","@tower","@cliff","@little","@politics","@final","@peace","@flood","@prison","@detained","@escaped","@end"]);
 for(const [id,d] of Object.entries(D.scenes)){
- assert.ok(d.lines.length,id);
- for(const l of d.lines)assert.ok(l.text&&(!l.who||l.who==="You"||D.cats[l.who]),id);
- assert.ok(d.next||d.choices.length,id);
- for(const t of [d.next,...d.choices.map(c=>c.to)].filter(Boolean)){
-   assert.ok(D.scenes[t]||controls.has(t),id+" -> "+t);incoming.add(t)
- }
- for(const c of d.choices)if(c.effect.artifact)assert.ok(D.artifacts[c.effect.artifact]);
+ assert.ok(d.lines.length,id);assert.ok(d.next||d.choices.length,id);
+ for(const l of d.lines){assert.ok(l.text&&(!l.who||l.who==="You"||D.cats[l.who]),id);if(l.bg)assert.ok(fs.existsSync(path.join(__dirname,"../assets/backgrounds",l.bg)))}
+ for(const t of [d.next,...d.choices.map(c=>c.to)].filter(Boolean))assert.ok(D.scenes[t]||ctl.has(t),id+" -> "+t);
 }
-for(const pl of Object.values(D.places))assert.ok(fs.existsSync(path.join(__dirname,"../assets/backgrounds",pl.image)));
-for(const id of Object.keys(D.cats))assert.ok(fs.existsSync(path.join(__dirname,"../assets/cats",id+".jpg")));
-function run({close,kill,rescue,home,publicChoice}){
- const s=E.stateNew();let count=0,visited=[],talked=new Set();
- assert.ok(E.valid(s)); assert.equal(E.enter(s,"shrine"),false);
- while(s.mode!=="ending"){
-   assert.ok(++count<1000,"infinite loop");
-   assert.ok(E.valid(s));
-   if(s.mode==="map"){const pl=E.current(s).place;assert.ok(E.enter(s,pl));visited.push(pl);continue}
-   if(s.mode==="location"){const already=s.items.includes(D.places[s.place].item);assert.equal(E.inspect(s),!already);assert.ok(E.talk(s));continue}
-   const d=D.scenes[s.node];for(const l of d.lines)if(D.cats[l.who])talked.add(l.who);
-   let choice=null;
-   if(s.line===d.lines.length-1&&d.choices.length){
-     const eligible=d.choices.map((c,i)=>E.eligible(s,c)?i:-1).filter(i=>i>=0);
-     choice=eligible[0];
-     if(s.node==="arrival"||s.node==="camp_assign"||s.node==="evening")choice=close?0:1;
-     if(s.node==="evening_close")choice=0;
-     if(s.node==="crossing")choice=rescue?0:1;
-     if(s.node==="rail")choice=rescue?0:1;
-     if(s.node==="secret")choice=kill?0:1;
-     if(s.node==="departure")choice=["stay","return","wander"].indexOf(home);
-     if(s.node==="reckoning_dry"||s.node==="reckoning_known")choice=publicChoice?0:1;
-     assert.ok(eligible.includes(choice),s.node+" choice "+choice)
-   }
-   assert.ok(E.advance(s,choice),s.node+" "+s.line);
+for(const p of Object.values(D.places))assert.ok(fs.existsSync(path.join(__dirname,"../assets/backgrounds",p.image)),p.image);
+function drain(s,choices={}){
+ let guard=0;
+ while(s.mode==="dialogue"){
+  assert.ok(++guard<200,"loop");assert.ok(E.valid(s));
+  const d=D.scenes[s.node];
+  let i=null;
+  if(s.line===d.lines.length-1&&d.choices.length){
+   i=choices[s.node]??d.choices.findIndex(c=>E.eligible(s,c));
+   assert.ok(E.eligible(s,d.choices[i]),s.node+" "+i);
+  }
+  assert.ok(E.advance(s,i),s.node);
  }
- assert.ok(E.valid(JSON.parse(JSON.stringify(s))));
- assert.equal(s.home,home);
- assert.equal(s.close,close);
- assert.equal(s.outcome,close&&kill?"stop":rescue?"floodSaved":"floodLost");
- assert.equal(s.deaths.includes("Littlefall"),close&&kill);
- assert.equal(s.deaths.includes("Coldsky"),!(close&&kill)&&!rescue);
- assert.equal(E.background(s,"rail"),close&&kill?"rail-station.jpg":"rail-flooded.jpg");
- assert.equal(visited.includes("sluice"),close);
- assert.equal(talked.size,7,"all seven characters must appear");
- return s
+ assert.ok(E.valid(s));
 }
-// All meaningful combinations of bond, decision, rescue, and departure.
-for(const close of [true,false])for(const kill of close?[true,false]:[false])for(const rescue of [true,false])for(const home of ["stay","return","wander"])run({close,kill,rescue,home,publicChoice:true});
-const test=E.stateNew();assert.ok(E.openMap(test));assert.equal(E.enter(test,"camp"),false);assert.ok(E.enter(test,"street"));assert.ok(E.inspect(test));assert.equal(E.inspect(test),false);assert.ok(E.eat(test));assert.equal(test.supplies,3);assert.ok(E.talk(test));assert.equal(E.openMap(test),false);
-assert.equal(E.valid({}),false);
-console.log("PASS: 18 complete routes; all seven cats; closeness gate; flood and death variants; map locks; save states; artifacts; scene references.");
+function go(s,place,choices={}){assert.ok(s.mode==="map",s.mode);assert.ok(E.enter(s,place),place);assert.ok(E.talk(s),place+" "+s.phase);drain(s,choices)}
+function first({glass=true,heal=true,lose=false}={}){
+ const s=E.stateNew();assert.equal(s.met.length,0);drain(s,{intro:glass?0:1});assert.equal(E.enter(s,"camp"),false);
+ if(glass){go(s,"glass");assert.ok(E.enter(s,"glass"));assert.ok(E.inspect(s));assert.ok(E.openMap(s))}
+ go(s,"rust");assert.equal(s.mode,"fight");assert.ok(s.met.includes("Calderasnow"));
+ if(lose){while(s.mode==="fight")E.fight(s,"bite");assert.equal(s.mode,"dead");return s}
+ while(s.mode==="fight")assert.ok(E.fight(s,"scratch"));assert.equal(s.node,"rust_win");
+ drain(s,{rust_win:heal&&glass?0:1});
+ if(heal&&!glass){go(s,"glass");assert.ok(E.enter(s,"glass"));assert.ok(E.inspect(s));assert.ok(E.openMap(s));go(s,"rust",{rust_wait:0})}
+ assert.ok(s.flags.rustVisited);
+ go(s,"rail",{rail_intro:0,rail_city:0});
+ assert.equal(s.deaths.includes("Calderasnow"),!heal);assert.equal(s.phase,"shrine");return s;
+}
+function tower(s,expose=false){
+ go(s,"shrine");go(s,"camp",{tower_intro:expose?1:0});go(s,"crossing",{cliff_end:expose?0:1});
+ if(expose){assert.equal(s.phase,"prison");return}
+ go(s,"camp");assert.equal(s.phase,"politics");
+}
+function finish(s,secret=0){
+ go(s,"camp");if(s.phase==="final")go(s,"sluice",{secret});assert.equal(s.phase,"aftermath");go(s,"east");assert.equal(s.mode,"ending");assert.ok(E.valid(JSON.parse(JSON.stringify(s))));
+}
+const peaceful=first();tower(peaceful);
+ go(peaceful,"glass",{reed_politics:0});go(peaceful,"rail",{rail_politics:0});go(peaceful,"rust",{rust_politics:0});go(peaceful,"crossing",{cliff_politics:0});go(peaceful,"cemetery",{grave_little:0});
+ assert.ok(E.coalition(peaceful));assert.equal(E.bond(peaceful,"Littlefall"),4);finish(peaceful,0);assert.equal(peaceful.outcome,"peace");assert.equal(peaceful.deaths.length,0);assert.equal(peaceful.met.length,8);
+const evil=first({glass:false,heal:true});tower(evil);
+ go(evil,"rust",{rust_politics:1,cal_private:1});assert.ok(evil.companion);assert.ok(evil.deaths.includes("Brassstar"));
+ go(evil,"crossing",{cliff_politics:1});assert.ok(evil.deaths.includes("Kestralstar"));
+ go(evil,"cemetery",{grave_little:0});finish(evil,3);assert.equal(evil.outcome,"flood");assert.ok(evil.deaths.includes("Coldsky")&&evil.deaths.includes("Reedtail")&&evil.deaths.includes("Acornburr"));assert.ok(!evil.deaths.includes("Calderasnow"));assert.equal(E.background(evil,"glass"),"glass-flooded.jpg");
+const tragic=first();tower(tragic);go(tragic,"cemetery",{grave_little:0});finish(tragic,2);assert.equal(tragic.outcome,"tragedy");assert.ok(tragic.deaths.includes("Littlefall"));assert.ok(!tragic.flood);
+const distant=first({glass:false,heal:false});tower(distant);finish(distant);assert.equal(distant.outcome,"flood");assert.ok(distant.deaths.includes("Calderasnow"));
+const detained=first();tower(detained,true);assert.equal(detained.place,"prison");assert.equal(E.openMap(detained),false);assert.ok(E.talk(detained));drain(detained,{prison:1});assert.equal(detained.outcome,"detained");
+const escaped=first();tower(escaped,true);assert.ok(E.talk(escaped));drain(escaped,{prison:0});assert.equal(escaped.outcome,"escaped");assert.equal(escaped.phase,"aftermath");
+first({lose:true});assert.equal(D.initialGraves.length,3);
+console.log("PASS: both openings, hidden heal, fight victory/loss, all branches, coalition, city flood, companion, detention/escape, biography discovery and save state.");
