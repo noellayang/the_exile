@@ -1,14 +1,17 @@
-# THE EXILE — Saffron City (v3)
+# THE EXILE — Saffron City (v4)
 
 A full-screen, original pixel-style feline adventure. Begin at the city limits, explore a botanical conservatory or scrapyard, and discover a city whose four clans are struggling to survive. Your choices can reshape its government, friendships, habitats, and future.
 
 ## Run / publish
-Open index.html in a modern browser. No build tools, installs, external fonts, or network requests are needed. To publish on GitHub Pages, upload the **contents** of this folder at your repository root (replace the older files), then deploy the main branch and / (root). Version 3 uses a separate local save key so the previous game's save is not loaded into this substantially different story.
+Open index.html in a modern browser. No build tools, installs, external fonts, or network requests are needed. To publish on GitHub Pages, upload the **contents** of this folder at your repository root (replace the older files), then deploy the main branch and / (root). Version 4 uses a separate local save key so the previous game's save is not loaded into this substantially different story.
 
 ## Controls
 - Map: click available territories, then interact with a highlighted encounter or object.
-- NEXT / Space / Enter: advance dialogue. Choose with mouse or displayed number.
-- Combat: SCRATCH is reliable, BITE is riskier, GUARD reduces the incoming hit. A loss opens the dark death screen and restart option.
+- NEXT / Space / Enter: reveal the rest of a line, then advance. Text appears at 26 ms per character, with no automatic advance. Reduced-motion settings display it immediately. Choose with mouse or displayed number.
+- Combat: SCRATCH is reliable, BITE is riskier, GUARD reduces the incoming hit. A fatal loss opens the dark death screen with restore-last-save, choose-checkpoint, and restart options. A loss against Littlefall instead leads to the flood route. Calderasnow adds +2 damage to offensive moves when travelling with you.
+- Four glowing save stars: city limits, railway, Towerclan camp, and spillway. Save each independently. The city-limits checkpoint is also initialized automatically after the opening.
+- Verbal encounters: three rounds of spoken choices for Coldsky, Cliffspring, Calderasnow, and Littlefall. Openness and pressure determine available outcomes; conscience records the ethical direction of the player’s responses.
+- After the spillway events, challenge Kestralstar at Towerclan camp if she is alive and you are not an escaped prisoner. Winning unlocks the leadership ending.
 - CATS: biographies are unlocked only when cats speak to you. The descriptions contain public facts rather than hidden personality profiles. A close friendship or confirmed death is shown after it occurs.
 - BAG: food, health, hunger and collected objects. Rest in camp, eat a ration if needed.
 - CEMETERY: visit its map location and read the stones. The three original inscriptions are present from the start; confirmed deaths add names automatically.
@@ -32,6 +35,8 @@ All prior filenames remain. Distinct new versions of conservatory.jpg, scrapyard
 - glass-flooded.jpg / scrap-flooded.jpg / rail-flooded.jpg — changing territories
 - city-map-flooded.jpg — changing map
 
+Seven ending backgrounds (ending-peace.jpg, ending-flood.jpg, ending-tragedy.jpg, ending-detained.jpg, ending-escaped.jpg, ending-leader.jpg, ending-leader-flood.jpg) show distinct conclusion settings, with surviving characters arranged in each scene. The new generator is tools/make_endings.py.
+
 The old roof-night.jpg, highest-tower.jpg, roof-crossing.jpg are retained, and the seven original character portraits have been replaced with the supplied transparent WebP versions. Brassstar is an added narrative role with no supplied portrait; his lines appear as text. Change his name or add a portrait if desired.
 
 ## Content note / creative decisions
@@ -44,4 +49,4 @@ Run:
     node tests/story.test.js
     node tests/ui.test.js
 
-Routes checked: both introductory paths, successful/failed combat, hidden healing, all three major political tragedies, companion, peaceful coalition, detention and escape, map flood variants, discovered biographies and save restoration. A full real-browser visual check remains recommended (the local Chromium executable was unavailable during development).
+Routes checked: both introductory paths, successful/failed combat, hidden healing, verbal encounters and their political consequences, companion, peaceful coalition, detention and escape, map flood variants, discovered biographies and save restoration, Calderasnow’s +2 assist, Littlefall’s duel and Towerclan leadership. A full real-browser visual check remains recommended (the local Chromium executable was unavailable during development).
