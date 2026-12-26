@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 require("../story");require("../game");
 const D=globalThis.EXILE_STORY,E=globalThis.EXILE_ENGINE;
-const ctl=new Set(["@map","@fight","@wounded","@healed","@shrine","@tower","@cliff","@little","@politics","@final","@peace","@flood","@prison","@detained","@escaped","@end","@tragedy","@leader"]);
+const ctl=new Set(["@map","@fight","@wounded","@healed","@shrine","@tower","@cliff","@little","@politics","@final","@peace","@flood","@prison","@detained","@escaped","@end","@tragedy","@leader","@cal_private","@cal_loss","@cliff_loss","@night","@morning","@kestral_done"]);
 for(const [id,d] of Object.entries(D.scenes)){
  assert.ok(d.lines.length,id);assert.ok(d.next||d.choices.length,id);
  for(const l of d.lines){assert.ok(l.text&&(!l.who||l.who==="You"||D.cats[l.who]),id);if(l.bg)assert.ok(fs.existsSync(path.join(__dirname,"../assets/backgrounds",l.bg)))}
@@ -11,7 +11,10 @@ for(const [id,d] of Object.entries(D.scenes)){
 for(const p of Object.values(D.places))assert.ok(fs.existsSync(path.join(__dirname,"../assets/backgrounds",p.image)),p.image);
 function drain(s,choices={}){
  let guard=0;
- while(["dialogue","debate"].includes(s.mode)){
+ while(["dialogue","debate","result"].includes(s.mode)){
+  assert.ok(++guard<200,"loop");
+  assert.ok(E.valid(s),s.mode);
+  if(s.mode==="result"){assert.ok(s.trialResult.result);assert.ok(E.acceptResult(s));continue;}
   if(s.mode==="debate"){assert.ok(E.debateChoice(s,choices["debate:"+s.debate.id]??0));assert.ok(E.debateNext(s));continue;}
   assert.ok(++guard<200,"loop");assert.ok(E.valid(s));
   const d=D.scenes[s.node];
@@ -35,29 +38,29 @@ function first({glass=true,heal=true,lose=false}={}){
  if(heal&&!glass){go(s,"glass");assert.ok(E.enter(s,"glass"));assert.ok(E.inspect(s));assert.ok(E.openMap(s));go(s,"rust",{rust_wait:0})}
  assert.ok(s.flags.rustVisited);
  go(s,"rail",{rail_intro:0,rail_city:0});
- assert.equal(s.deaths.includes("Calderasnow"),!heal);assert.equal(s.phase,"shrine");return s;
+ assert.equal(s.deaths.includes("Calderasnow"),false);assert.equal(!!s.flags.calUnhealed,!heal);assert.equal(s.phase,"shrine");return s;
 }
 function tower(s,expose=false){
  go(s,"shrine");go(s,"camp",{tower_intro:expose?1:0});go(s,"crossing",{cliff_end:expose?0:1});
  if(expose){assert.equal(s.phase,"prison");return}
  go(s,"camp");assert.equal(s.phase,"politics");
 }
-function finish(s,secret=0){
- go(s,"camp");if(s.phase==="final")go(s,"sluice",{little_verdict:secret});if(s.mode==="fight"){while(s.mode==="fight")E.fight(s,"scratch");drain(s)}assert.equal(s.phase,"aftermath");go(s,"east");assert.equal(s.mode,"ending");assert.ok(E.valid(JSON.parse(JSON.stringify(s))));
-}
+function endEast(s){if(s.outcome!=="escaped"){go(s,"camp");assert.ok(s.flags.kestralTalk)}go(s,"east");assert.equal(s.mode,"ending");assert.ok(E.valid(JSON.parse(JSON.stringify(s))))}
+function final(s,opts={}){go(s,"camp");if(s.phase==="final")go(s,"sluice",opts);}
+function discover(s){assert.equal(s.phase,"night");assert.equal(s.day,1);assert.ok(!s.deaths.includes("Littlefall"));assert.deepEqual(E.unlocked(s),["camp"]);assert.equal(E.enter(s,"rail"),false);go(s,"camp");assert.equal(s.phase,"morning");assert.equal(s.day,2);assert.ok(!s.deaths.includes("Littlefall"));go(s,"rail");assert.equal(s.phase,"aftermath");assert.ok(s.deaths.includes("Littlefall"))}
 const peaceful=first();tower(peaceful);
- go(peaceful,"glass",{reed_politics:0});go(peaceful,"rail",{rail_politics:0});go(peaceful,"rust",{rust_politics:0});go(peaceful,"crossing",{cliff_politics:0});go(peaceful,"cemetery",{grave_little:0});
- assert.ok(E.coalition(peaceful));assert.equal(E.bond(peaceful,"Littlefall"),4);finish(peaceful,0);assert.equal(peaceful.outcome,"peace");assert.equal(peaceful.deaths.length,0);assert.equal(peaceful.met.length,8);
-const evil=first({glass:false,heal:true});tower(evil);
- go(evil,"rust",{rust_politics:1,"debate:cal":1,cal_verdict:1});assert.ok(evil.companion);assert.ok(evil.deaths.includes("Brassstar"));
- go(evil,"crossing",{"debate:cliff":1,cliff_verdict:1});assert.ok(evil.deaths.includes("Kestralstar"));
- go(evil,"cemetery",{grave_little:0});finish(evil,3);assert.equal(evil.outcome,"flood");assert.ok(evil.deaths.includes("Coldsky")&&evil.deaths.includes("Reedtail")&&evil.deaths.includes("Acornburr"));assert.ok(!evil.deaths.includes("Calderasnow"));assert.equal(E.background(evil,"glass"),"glass-flooded.jpg");
-const tragic=first();tower(tragic);go(tragic,"cemetery",{grave_little:0});finish(tragic,2);assert.equal(tragic.outcome,"tragedy");assert.ok(tragic.deaths.includes("Littlefall"));assert.ok(!tragic.flood);
-const distant=first({glass:false,heal:false});go(distant,"shrine");go(distant,"camp");go(distant,"crossing");go(distant,"camp",{little_intro:2});finish(distant);assert.equal(distant.outcome,"flood");assert.ok(distant.deaths.includes("Calderasnow"));
-const detained=first();tower(detained,true);assert.equal(detained.place,"prison");assert.equal(E.openMap(detained),false);assert.ok(E.talk(detained));drain(detained,{prison:1});assert.equal(detained.outcome,"detained");
-const escaped=first();tower(escaped,true);assert.ok(E.talk(escaped));drain(escaped,{prison:0});assert.equal(escaped.outcome,"escaped");assert.equal(escaped.phase,"aftermath");
-const leader=first();tower(leader);go(leader,"rust",{rust_politics:1,cal_verdict:0});assert.ok(leader.companion);go(leader,"cemetery");go(leader,"camp");go(leader,"sluice",{little_verdict:2});assert.equal(leader.mode,"fight");const enemy=leader.fight.enemy;E.fight(leader,"scratch");assert.equal(leader.fight.enemy,enemy-16);while(leader.mode==="fight")E.fight(leader,"scratch");drain(leader);
-assert.ok(E.enter(leader,"camp"));const point=E.checkpoint(leader);assert.ok(point);assert.ok(E.talk(leader));drain(leader);assert.equal(leader.fight.opponent,"Kestralstar");while(leader.mode==="fight")E.fight(leader,"scratch");drain(leader);assert.equal(leader.outcome,"leader");
-const restored=E.restoreCheckpoint(point);assert.equal(restored.mode,"location");assert.equal(restored.phase,"aftermath");assert.ok(!restored.deaths.includes("Kestralstar"));
+go(peaceful,"glass");go(peaceful,"rail");go(peaceful,"rust");go(peaceful,"crossing");go(peaceful,"cemetery");assert.ok(E.coalition(peaceful));final(peaceful);assert.equal(peaceful.outcome,"peace");endEast(peaceful);assert.equal(peaceful.outcome,"peace");assert.equal(peaceful.deaths.length,0);
+const bad=first({heal:false});tower(bad);go(bad,"rust",{rust_politics:1,"debate:cal":1});assert.ok(bad.companion);assert.ok(bad.deaths.includes("Acornburr")&&bad.deaths.includes("Brassstar"));assert.match(bad.verdicts.cal.result,/dead/);
+go(bad,"crossing",{"debate:cliff":1});assert.ok(bad.deaths.includes("Cliffspring"));assert.ok(!bad.flags.cliffPersuaded);go(bad,"cemetery");final(bad,{"debate:little":1,little_standoff:1});assert.equal(bad.outcome,"flood");assert.ok(!bad.deaths.includes("Calderasnow"));assert.ok(bad.deaths.includes("Coldsky"));endEast(bad);
+const tragic=first();tower(tragic);go(tragic,"cemetery");final(tragic,{"debate:little":1,little_standoff:0});assert.equal(tragic.mode,"fight");while(tragic.mode==="fight")E.fight(tragic,"scratch");drain(tragic);discover(tragic);assert.equal(tragic.outcome,"tragedy");assert.equal(E.actions(tragic,"camp")[0].node,"kestral_last");endEast(tragic);
+const distant=first({glass:false,heal:false});go(distant,"shrine");go(distant,"camp");go(distant,"crossing");go(distant,"camp",{little_intro:2});final(distant);assert.equal(distant.outcome,"flood");assert.ok(distant.deaths.includes("Calderasnow"));endEast(distant);
+const detained=first();tower(detained,true);assert.equal(detained.phase,"prison");assert.ok(E.talk(detained));drain(detained,{prison:1});assert.equal(detained.outcome,"detained");
+const escaped=first();tower(escaped,true);assert.ok(E.talk(escaped));drain(escaped,{prison:0});assert.equal(escaped.outcome,"escaped");endEast(escaped);
+const leader=first();tower(leader);go(leader,"rust",{rust_politics:1});assert.ok(leader.companion);go(leader,"crossing",{"debate:cliff":2});assert.ok(leader.flags.cliffPersuaded);assert.ok(!leader.deaths.includes("Kestralstar"));go(leader,"shrine");go(leader,"cemetery");final(leader,{"debate:little":1});assert.equal(leader.mode,"fight");assert.deepEqual(E.battleAllies(leader,"Littlefall"),["Calderasnow"]);const enemy=leader.fight.enemy;E.fight(leader,"scratch");assert.equal(leader.fight.enemy,enemy-16);while(leader.mode==="fight")E.fight(leader,"scratch");drain(leader);discover(leader);
+assert.ok(E.enter(leader,"camp"));const save=E.checkpoint(leader);assert.ok(E.talk(leader));drain(leader);assert.equal(leader.fight.opponent,"Kestralstar");assert.deepEqual(E.battleAllies(leader,"Kestralstar"),["Calderasnow","Cliffspring"]);const hp=leader.fight.enemy;E.fight(leader,"scratch");assert.equal(leader.fight.enemy,hp-18);while(leader.mode==="fight")E.fight(leader,"scratch");drain(leader);assert.equal(leader.outcome,"leader");assert.ok(leader.deaths.includes("Kestralstar"));const restored=E.restoreCheckpoint(save);assert.equal(restored.phase,"aftermath");assert.ok(!restored.deaths.includes("Kestralstar"));
+const noCoalition=first();tower(noCoalition);go(noCoalition,"cemetery");final(noCoalition);assert.equal(noCoalition.outcome,"peace");endEast(noCoalition);assert.equal(noCoalition.outcome,"unchanged");
+// Exercise the actual early termination and the fifth-question fallback.
+const trial=first();tower(trial);assert.ok(E.enter(trial,"crossing"));assert.ok(E.talk(trial));while(trial.mode==="dialogue")E.advance(trial);for(let i=0;i<3;i++){assert.equal(trial.debate.round,i);assert.ok(E.debateChoice(trial,2));assert.ok(E.debateNext(trial))}assert.equal(trial.mode,"result");assert.equal(trial.trialResult.persuasion,6);assert.ok(E.valid(JSON.parse(JSON.stringify(trial))));assert.equal(E.debateChoice(trial,0),false);drain(trial);assert.ok(trial.flags.cliffPersuaded);
+const neutral=first();tower(neutral);assert.ok(E.enter(neutral,"rail"));assert.ok(E.talk(neutral));while(neutral.mode==="dialogue")E.advance(neutral);for(let i=0;i<5;i++){assert.equal(neutral.debate.round,i);E.debateChoice(neutral,2);E.debateNext(neutral)}assert.equal(neutral.mode,"result");assert.equal(neutral.verdicts.rail.outcome,"unresolved");drain(neutral);
 first({lose:true});assert.equal(D.initialGraves.length,3);
-console.log("PASS: both openings, hidden heal, fight victory/loss, all branches, coalition, city flood, companion, detention/escape, biography discovery and save state.");
+console.log("PASS: all story routes, trial thresholds and result persistence, delayed discovery, partner assistance, leadership gating, flood, detention and restoration.");
