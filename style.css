@@ -33,3 +33,23 @@
 @media(prefers-reduced-motion:reduce){.ending-scene,.trial-result,.alarm-light,.battle-ally-sprite{animation:none}}
 
 .consequence-opening{position:absolute;inset:0;animation:ending-fade .9s ease both}@media(prefers-reduced-motion:reduce){.consequence-opening{animation:none}}
+
+/* Speech animation: stepped poses, no new portrait artwork or game-state changes. */
+.sprite-speaking{transform-origin:50% 92%;--talk-count:infinite;animation:sprite-talk .68s steps(2,end) var(--talk-count)}
+.sprite-speaking.sprite-quiet{animation:sprite-quiet 1.1s steps(3,end) var(--talk-count)}
+.sprite-speaking.sprite-question{animation:sprite-question .45s steps(3,end) 1,sprite-talk .8s steps(2,end) .45s var(--talk-count)}
+.sprite-speaking.sprite-exclaim{animation:sprite-exclaim .42s steps(3,end) 1,sprite-talk .62s steps(2,end) .42s var(--talk-count)}
+.sprite-speaking.sprite-brief{--talk-count:3}
+@keyframes sprite-talk{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px) scaleY(1.012)}}
+@keyframes sprite-quiet{0%,100%{transform:translateY(0)}50%{transform:translateY(2px) rotate(-.5deg)}}
+@keyframes sprite-question{0%,100%{transform:rotate(0)}55%{transform:translateY(-4px) rotate(-2deg)}}
+@keyframes sprite-exclaim{0%,100%{transform:translate(0,0)}30%{transform:translate(-3px,-10px) rotate(-1deg)}65%{transform:translate(3px,-3px)}}
+.sprite-reaction{position:absolute;z-index:5;right:12%;top:20%;display:grid;place-items:center;min-width:37px;height:37px;padding:0 7px;color:#fff1be;background:#1b2924;border:2px solid #e7c889;box-shadow:3px 3px #111e1a;font-family:monospace;font-size:25px;font-weight:bold;line-height:1;pointer-events:none;animation:reaction-pop 1.25s steps(5,end) both}
+.sprite-reaction.reaction-exclaim{color:#ffd4b8;border-color:#e9a077}
+.sprite-reaction.reaction-question{color:#d9e9d5;border-color:#a8c7b0}
+.sprite-reaction.reaction-quiet{color:#c6c5d7;border-color:#adaabd}
+.sprite-reaction.reaction-hero{right:auto;left:23%;top:49%}
+.sprite-reaction[hidden]{display:none}
+@keyframes reaction-pop{0%{opacity:0;transform:translateY(8px) scale(.65)}20%,70%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-8px) scale(.95)}}
+@media(max-width:720px){.sprite-reaction{right:7%;top:24%;min-width:30px;height:30px;font-size:20px}.sprite-reaction.reaction-hero{left:25%;right:auto;top:48%}}
+@media(prefers-reduced-motion:reduce){.sprite-speaking,.sprite-speaking.sprite-talk,.sprite-speaking.sprite-quiet,.sprite-speaking.sprite-exclaim,.sprite-speaking.sprite-question,.sprite-reaction{animation:none}}

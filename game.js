@@ -229,13 +229,33 @@ function character(name,idle=false){
   if(!D.cats[name]||name==="Brassstar")return [];
   return [el("div","character-glow"),img("assets/cats/"+name+".webp","character cutout"+(idle?" idle":""),name)];
 }
+// Speech-only pose motion: original sprite files are kept intact.
+function speechEmotion(words){
+ if(/[!！]/.test(words))return "exclaim";
+ if(/(?:\.\.\.|…)|\b(?:sorry|grief|miss you|horrible|afraid|scared)\b/i.test(words))return "quiet";
+ if(/[?？]/.test(words))return "question";
+ return "talk";
+}
+function express(wrap,sprite,words,{brief=false,hero=false}={}){
+ if(!sprite)return ()=>{};
+ const mood=speechEmotion(words),base=sprite.className;
+ sprite.setAttribute("data-emotion",mood);
+ sprite.className=base+" sprite-speaking sprite-"+mood+(brief?" sprite-brief":"");
+ const icons={exclaim:"!",question:"?",quiet:"…"};
+ let mark=null;
+ if(icons[mood]){
+  mark=el("span","sprite-reaction reaction-"+mood+(hero?" reaction-hero":""),icons[mood]);
+  mark.setAttribute("aria-hidden","true");wrap.append(mark);
+ }
+ return ()=>{sprite.className=base;if(mark)mark.hidden=true};
+}
 function title(){
   const content=el("div");content.append(backdrop("title-city.jpg"),el("div","scene-shade"));
   const box=el("section","title-panel");box.append(el("h1","","THE EXILE"),el("p","","A hundred winters after the humans left."));
   const actions=el("div","title-buttons");if(saveData)actions.append(btn("> CONTINUE",resume));if(points.length)actions.append(btn("> LOAD SAVE",checkpointMenu));actions.append(btn("> "+(saveData?"NEW STORY":"BEGIN"),()=>saveData?confirmNew():start()),btn("> CONTROLS",help));box.append(actions,el("p","content-note","Contains non-graphic character death and suicide."));content.append(box,el("span","title-caption","A story in the empty city"));return content
 }
 function sceneBase(place,override=null){
- const wrapper=el("div");wrapper.append(backdrop(override||background(s,place)),el("div","scene-shade"),el("div","location-label",D.places[place].name+"  /  DAY "+s.day),player());return wrapper
+ const wrapper=el("div"),hero=player();wrapper.heroSprite=hero;wrapper.append(backdrop(override||background(s,place)),el("div","scene-shade"),el("div","location-label",D.places[place].name+"  /  DAY "+s.day),hero);return wrapper
 }
 const actor={glass_intro:"Reedtail",rust_intro:null,rust_wait:"Calderasnow",rail_intro:"Coldsky",shrine_cal:"Calderasnow",shrine_reed:"Reedtail",tower_intro:"Kestralstar",cliff_intro:"Cliffspring",little_intro:"Littlefall",reed_politics:"Reedtail",rail_politics:"Coldsky",rust_politics:"Brassstar",cliff_politics:"Cliffspring",grave_little:"Littlefall",secret:"Littlefall"};
 function graves(){
@@ -282,21 +302,24 @@ function dialogueView(){
  const special=cutsceneBackdrops[s.node],wrap=sceneBase(s.place,s.node==="leader_win"?special:l.bg||special);if(special&&s.line===0)wrap.className="consequence-opening";
  let shown=l.who;
  if(!D.cats[shown])for(let i=s.line-1;i>=0;i--)if(D.cats[d.lines[i].who]){shown=d.lines[i].who;break}
- if(s.node==="leader_win"){wrap.append(img("assets/cats/Kestralstar.webp","fallen-cat","Kestralstar"),img("assets/cats/Cliffspring.webp","grieving-cat","Cliffspring"))}
- else if(D.cats[shown]&&!s.deaths.includes(shown))wrap.append(...character(shown));
+ let speakerSprite=null;
+ if(s.node==="leader_win"){const cliff=img("assets/cats/Cliffspring.webp","grieving-cat","Cliffspring");wrap.append(img("assets/cats/Kestralstar.webp","fallen-cat","Kestralstar"),cliff);if(l.who==="Cliffspring")speakerSprite=cliff}
+ else if(D.cats[shown]&&!s.deaths.includes(shown)){const art=character(shown);wrap.append(...art);if(l.who===shown)speakerSprite=art[1]}
+ if(l.who==="You")speakerSprite=wrap.heroSprite;
+ const endMotion=express(wrap,speakerSprite,l.text,{hero:l.who==="You"});
  if(s.node==="rail_discovery"&&s.line>=9)wrap.append(el("div","covered-cat"));
  const choices=s.line===d.lines.length-1&&d.choices.length>0,box=el("section","speech"+(choices?" has-choices":""));box.setAttribute("aria-live","polite");
  if(l.who){const name=el("div","speaker",l.who==="You"?"YOU":l.who.toUpperCase());name.style.color=D.cats[l.who]?.color||"#e3dfb9";box.append(name)}
  const line=el("p","speech-text"+(!l.who?" narration":""));box.append(line);
  const row=el("div","speech-actions"),next=btn("NEXT >",()=>{if(typingFinish){typingFinish();return}if(advance(s))commit()});row.append(next);
- if(choices){const list=el("div","choices");list.hidden=true;let number=0;d.choices.forEach((ch,i)=>{if(!eligible(s,ch))return;number++;const b=btn("",()=>{if(advance(s,i))commit()});b.append(el("span","choice-icon",String(number)+">"),el("span","",ch.text));list.append(b)});box.append(list,row);typeLine(l.text,line,()=>{list.hidden=false;row.hidden=true})}
- else{box.append(row);typeLine(l.text,line,()=>{})}
+ if(choices){const list=el("div","choices");list.hidden=true;let number=0;d.choices.forEach((ch,i)=>{if(!eligible(s,ch))return;number++;const b=btn("",()=>{if(advance(s,i))commit()});b.append(el("span","choice-icon",String(number)+">"),el("span","",ch.text));list.append(b)});box.append(list,row);typeLine(l.text,line,()=>{endMotion();list.hidden=false;row.hidden=true})}
+ else{box.append(row);typeLine(l.text,line,endMotion)}
  wrap.append(box);return wrap
 }
 function hp(label,value,max){const block=el("div","combat-hp");block.append(el("div","",label+"   "+value+"/"+max));const track=el("div","hp-track"),fill=el("div","hp-fill");fill.style.width=(100*value/max)+"%";track.append(fill);block.append(track);return block}
 function trialMeters(d,id){const top=el("div","debate-top");top.append(hp("MORALITY",d.moral,LIMIT),hp("PRESSURE",d.pressure,LIMIT));if(id==="cliff")top.append(hp("PERSUASION",d.persuasion,LIMIT));return top}
 function debateView(){
- const d=s.debate,def=D.debates[d.id],r=def.rounds[d.round],w=sceneBase(s.place);w.append(...character(def.cat));w.append(trialMeters(d,d.id));
+ const d=s.debate,def=D.debates[d.id],r=def.rounds[d.round],w=sceneBase(s.place),art=character(def.cat);w.append(...art);express(w,art[1],d.reply!==null?d.reply:r.prompt,{brief:true});w.append(trialMeters(d,d.id));
  if(d.id==="little")w.append(el("div","alarm-light","!  SPILLWAY ALARM"));
  const box=el("section","speech has-choices debate-panel");box.append(el("div","speaker",def.cat.toUpperCase()+"  //  QUESTION "+(d.round+1)));
  if(d.reply!==null){box.append(el("p","spoken","YOU: "+d.spoken),el("p","speech-text",d.reply));const row=el("div","speech-actions");row.append(btn("NEXT >",()=>{if(debateNext(s))commit()}));box.append(row)}

@@ -43,3 +43,18 @@ assert.ok(E.enter(route,"camp"));reload(route);click("READ SIGN");assert.match(t
 visit(route,"rust",{rust_politics:1});visit(route,"cemetery");visit(route,"camp");visit(route,"sluice",{"debate:little":1});assert.equal(route.mode,"fight");reload(route);assert.ok(all(ids.stage).some(n=>n.className==="battle-ally-sprite"&&n.alt==="Calderasnow"));assert.match(text(ids.stage),/ALLIES \+2/);
 while(route.mode==="fight")E.fight(route,"scratch");stepDialogue(route);visit(route,"camp");visit(route,"rail");visit(route,"camp");assert.equal(route.fight.opponent,"Kestralstar");reload(route);assert.ok(all(ids.stage).filter(n=>n.className==="battle-ally-sprite").length===2);assert.match(text(ids.stage),/ALLIES \+4/);click("SCRATCH");assert.match(text(ids.stage),/assist \(\+4\)/);
 console.log("PASS: reasoning modal, warning sign, visible ally sprites and damage feedback.");
+// Test speaking/stop behavior with typewriter enabled (the other tests use instant text).
+globalThis.window={matchMedia:()=>({matches:false})};
+const speech={...EXILE_ENGINE.stateNew(),mode:"dialogue",phase:"explore",place:"rail",node:"rail_intro",line:1};
+reload(speech);
+const speaking=()=>all(ids.stage).find(n=>n.className.split(" ").includes("sprite-speaking"));
+assert.equal(speaking().alt,"Coldsky");assert.equal(speaking().attrs["data-emotion"],"question");
+assert.ok(all(ids.stage).some(n=>n.className.includes("reaction-question")&&!n.hidden));
+click("NEXT >");assert.ok(!speaking());assert.ok(all(ids.stage).some(n=>n.className.includes("reaction-question")&&n.hidden));
+click("NEXT >");assert.ok(!speaking(),"Narration must not animate the previous speaker");
+click("NEXT >");click("NEXT >");assert.equal(speaking().alt,"You");click("NEXT >");assert.ok(!speaking());
+reload({...speech,place:"rust",node:"rust_attack",line:2});assert.equal(speaking().alt,"Calderasnow");assert.equal(speaking().attrs["data-emotion"],"exclaim");click("NEXT >");
+reload({...speech,place:"camp",node:"little_intro",line:2});assert.equal(speaking().alt,"You");assert.equal(speaking().attrs["data-emotion"],"quiet");click("NEXT >");
+globalThis.window={matchMedia:()=>({matches:true})};reload(speech);assert.ok(!speaking(),"Reduced motion reveals speech without animated sprite");
+delete globalThis.window;
+console.log("PASS: speaking reactions, stop-on-reveal, static narration, player reactions, reduced motion.");
