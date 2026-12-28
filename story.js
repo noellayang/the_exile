@@ -68,7 +68,7 @@ const scenes={
  p("Coldsky","Huh, I don't know! But one thing is, the other clans will slash your throat the moment you cross their border."),
  p("Coldsky","So unfortunately, everyone hates being a Railclan cat. Even Railclan cats."),
  n("She pushes a loose steel plate over a puddle."),
- p("Coldsky","But least the steel stuff lasts. Not like wood...and tastes pretty good if you miss the taste of blood.")
+ p("Coldsky","But least the steel stuff lasts. Not like wood...and tastes pretty good if you miss the smell of blood.")
  ],null,[c("I found a screw. Would it fit?","rail_screw",{bond:{Coldsky:2},flag:"railHelp"},{item:"screw"}),c("Here. Let me help with that.","rail_help",{bond:{Coldsky:1},flag:"railHelp"}),c("What about Towerclan?","rail_city")]),
  rail_screw:s([p("Coldsky","You found this outside?! Look at that. Fits perfectly! I was starting to think I'd have to sit on the plate myself. Thanks, forest cat.")],"rail_city"),
  rail_help:s([p("Coldsky","Other end! No, the OTHER other end. ... Oh, that's better. Look at us. Two cats and we've already fixed something.")],"rail_city"),
