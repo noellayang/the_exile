@@ -53,3 +53,8 @@
 @keyframes reaction-pop{0%{opacity:0;transform:translateY(8px) scale(.65)}20%,70%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-8px) scale(.95)}}
 @media(max-width:720px){.sprite-reaction{right:7%;top:24%;min-width:30px;height:30px;font-size:20px}.sprite-reaction.reaction-hero{left:25%;right:auto;top:48%}}
 @media(prefers-reduced-motion:reduce){.sprite-speaking,.sprite-speaking.sprite-talk,.sprite-speaking.sprite-quiet,.sprite-speaking.sprite-exclaim,.sprite-speaking.sprite-question,.sprite-reaction{animation:none}}
+
+/* The victorious deputy is standing; the optional betrayal is unmistakable. */
+.victor-cat{position:absolute;right:3%;bottom:23%;width:34%;height:60%;object-fit:contain;z-index:3}
+.choices button.danger-choice{background:#591a22;color:#ffdddd;border-color:#ef7777}
+.choices button.danger-choice:hover,.choices button.danger-choice:focus-visible{background:#8f2633;color:#fff;border-color:#ffaaaa}

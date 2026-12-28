@@ -62,7 +62,7 @@ function actions(s,place=s.place){
  if(s.phase==="final"&&place==="sluice")return [{label:"Find Littlefall",node:"secret"}];
  if(s.phase==="aftermath"&&place==="camp"&&isAlive(s,"Kestralstar")&&s.outcome!=="escaped"&&!s.flags.kestralTalk)return s.flags.cliffPersuaded&&isAlive(s,"Cliffspring")?[{label:"Challenge Kestralstar with Cliffspring",node:"leader_challenge"},{label:"Speak with Kestralstar instead",node:"kestral_last"}]:[{label:"Speak with Kestralstar",node:"kestral_last"}];
  if(s.phase==="aftermath"&&place==="shrine"&&s.companion&&!s.flags.calLate)return [{label:"Sit with Calderasnow",node:"cal_shrine_late"}];
- if(s.phase==="aftermath"&&place==="east"&&(s.flags.kestralTalk||s.outcome==="escaped"))return [{label:"Decide your future",node:"departure"}];
+ if(s.phase==="aftermath"&&place==="east"&&(s.flags.kestralTalk||s.outcome==="escaped"))return [{label:"Decide your future",node:s.flags.kestralTalk?"no_challenge_reflection":"departure"}];
  return [];
 }
 function objective(s){
@@ -148,7 +148,9 @@ function transition(s,target){
  case "@cliff":phase(s,"cliff","crossing");break;
  case "@little":case "@politics":
   if(s.exposure>=2){s.place="camp";scene(s,"detention")}
-  else phase(s,target==="@little"?"little":"politics",target==="@little"?"camp":"camp");
+  else if(target==="@politics"&&!s.flags.kestralKits&&s.node!=="kestral_kits"){s.place="camp";scene(s,"kestral_kits")}
+  else {if(s.node==="kestral_kits")s.flags.kestralKits=true;phase(s,target==="@little"?"little":"politics","camp")}
+
   break;
  case "@final":if(bond(s,"Littlefall")>=3){phase(s,"final","sluice")}else scene(s,"flood_unseen");break;
  case "@night":phase(s,"night","camp");break;
@@ -158,7 +160,9 @@ function transition(s,target){
  case "@cal_loss":kill(s,"Acornburr");kill(s,"Brassstar");s.companion=true;confirmConsequence(s,"cal","Acornburr and Brassstar are dead. Calderasnow is now your travelling companion.");break;
  case "@cliff_loss":kill(s,"Cliffspring");s.flags.cliffPersuaded=false;confirmConsequence(s,"cliff","Cliffspring died in the roof collapse. You can no longer challenge Kestralstar with her.");break;
  case "@kestral_done":s.flags.kestralTalk=true;map(s);break;
- case "@leader":kill(s,"Kestralstar");s.outcome="leader";s.phase="ending";s.mode="ending";s.home="stay";s.node=null;s.line=0;break;
+ case "@cliff_leader":case "@leader":
+  kill(s,"Kestralstar");if(target==="@leader")kill(s,"Cliffspring");
+  s.outcome=target==="@leader"?"leader":"cliff_leader";s.phase="ending";s.mode="ending";s.home="stay";s.node=null;s.line=0;break;
  case "@flood":
   s.day++;s.flood=true;for(const cat of ["Coldsky","Reedtail","Acornburr","Brassstar","Calderasnow"])if(cat!=="Calderasnow"||!s.companion)kill(s,cat);
   s.place="camp";after(s,"flood");break;
@@ -183,7 +187,7 @@ function fight(s,move){
  const allies=battleAllies(s,f.opponent);
  const assist=move!=="guard"?allies.length*2:0;
  dmg+=assist;f.enemy=clamp(f.enemy-dmg,0,f.enemyMax);
- if(f.enemy===0){s.health=clamp(s.health-(f.playerMax-f.player),1,100);s.fight=null;scene(s,f.opponent==="Littlefall"&&s.flags.littleMoral?"little_tragedy_moral":spec.win);return true}
+ if(f.enemy===0){s.health=clamp(s.health-(f.playerMax-f.player),1,100);s.fight=null;if(f.opponent==="Kestralstar")kill(s,"Kestralstar");scene(s,f.opponent==="Littlefall"&&s.flags.littleMoral?"little_tragedy_moral":spec.win);return true}
  const enemy=move==="guard"?Math.max(4,spec.damage-6):move==="bite"?spec.damage+5:spec.damage;
  f.player=clamp(f.player-enemy,0,f.playerMax);
  f.log=move==="guard"?"You hold your ground. "+enemy+" damage.":(dmg?"You dealt "+dmg+" damage.":"Your bite missed.")+(assist?" "+allies.join(" & ")+" assist (+"+assist+").":"")+" "+f.opponent+" retaliates: "+enemy+".";
@@ -198,7 +202,33 @@ function background(s,place){
  return D.places[place].image
 }
 function valid(s){return !!s&&s.version===6&&["map","location","dialogue","debate","result","fight","dead","ending"].includes(s.mode)&&["intro","explore","shrine","tower","cliff","little","politics","final","night","morning","aftermath","prison","ending"].includes(s.phase)&&!!D.places[s.place]&&Array.isArray(s.items)&&Array.isArray(s.met)&&Array.isArray(s.deaths)&&Array.isArray(s.history)&&Array.isArray(s.rested)&&s.flags&&s.bonds&&s.verdicts&&Number.isFinite(s.morality)&&["health","hunger","reputation","supplies","exposure","harm"].every(k=>Number.isFinite(s[k]))&& (s.mode!=="dialogue"||(D.scenes[s.node]&&Number.isInteger(s.line)&&s.line>=0&&s.line<D.scenes[s.node].lines.length))&&(s.mode!=="debate"||(s.debate&&D.debates[s.debate.id]&&s.debate.round>=0&&s.debate.round<D.debates[s.debate.id].rounds.length))&&(s.mode!=="fight"||(s.fight&&battleSpecs[s.fight.opponent]&&Number.isFinite(s.fight.player)&&Number.isFinite(s.fight.enemy)))&&Number.isInteger(s.day)&&s.day>=1&&(s.mode!=="result"||!!s.trialResult&&typeof s.trialResult.next==="string")&&(s.mode!=="ending"||!!D.endings[s.outcome])}
-const E={stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
+function reflectionText(s,index,fallback){
+ const t=D.reflections;
+ if(index===1){
+  if(s.flags.calHealed)return t.calHelp;
+  if(s.flags.calUnhealed)return t.calUnhelped;
+  if(s.flags.glassSupport)return t.glassHelp;
+ }
+ if(index===2){
+  const parts=[];
+  if(s.flags.railHelp)parts.push(t.railHelp);
+  if(s.flags.railSupport)parts.push(t.railSupport);
+  if(s.verdicts.cal?.outcome==="moral")parts.push(t.calLeave);
+  if(s.verdicts.cal?.outcome==="pressure")parts.push(t.calHarm);
+  if(s.flags.glassSupport&&s.flags.calHealed)parts.push(t.glassHelp);
+  if(parts.length)return parts.join(" ");
+  return "I wonder what the cats you met here will remember about you.";
+ }
+ if(index===3){
+  if(s.flags.cliffPersuaded||s.flags.challengeWithdrawn)return t.cliffCancel;
+  if(s.verdicts.cliff?.persuasion>0)return t.cliffMixed;
+  if(s.harm>0)return t.harm;
+  if(s.flags.calHealed||s.flags.railHelp||s.flags.railSupport||s.flags.glassSupport)return t.care;
+  return t.neutral;
+ }
+ return fallback;
+}
+const E={reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id);
 let saveData=null,s=null,atTitle=true,storage=true,timer,typingTimer,typingFinish=null,points=[];
@@ -297,13 +327,13 @@ function mapView(){
  wrap.append(mapEl,el("p","map-legend","* Available encounter    ? Locked territory"));return wrap
 }
 function dialogueView(){
- const d=D.scenes[s.node],l=d.lines[s.line];
- const cutsceneBackdrops={cal_kill:"ending-rust-conflict.jpg",cliff_accident:"ending-roof-accident.jpg",little_tragedy:"sluice.jpg",little_tragedy_moral:"sluice.jpg",night_sleep:"roof-night.jpg",rail_discovery:"rail-morning.jpg",flood:"ending-flood.jpg",flood_unseen:"ending-flood.jpg",leader_win:s.flood?"ending-leader-flood.jpg":"ending-leader.jpg",kestral_last:"ending-unchanged.jpg"};
+ const d=D.scenes[s.node],raw=d.lines[s.line],l=s.node==="no_challenge_reflection"?{...raw,text:reflectionText(s,s.line,raw.text)}:raw;
+ const cutsceneBackdrops={cal_kill:"ending-rust-conflict.jpg",cliff_accident:"ending-roof-accident.jpg",little_tragedy:"sluice.jpg",little_tragedy_moral:"sluice.jpg",night_sleep:"roof-night.jpg",rail_discovery:"rail-morning.jpg",flood:"ending-flood.jpg",flood_unseen:"ending-flood.jpg",leader_win:s.flood?"ending-leader-flood.jpg":"ending-leader.jpg",kestral_last:s.flood?"ending-leader-flood.jpg":"ending-unchanged.jpg",no_challenge_reflection:"east-road.jpg",cliff_betray:s.flood?"ending-leader-flood.jpg":"ending-leader.jpg"};
  const special=cutsceneBackdrops[s.node],wrap=sceneBase(s.place,s.node==="leader_win"?special:l.bg||special);if(special&&s.line===0)wrap.className="consequence-opening";
  let shown=l.who;
  if(!D.cats[shown])for(let i=s.line-1;i>=0;i--)if(D.cats[d.lines[i].who]){shown=d.lines[i].who;break}
  let speakerSprite=null;
- if(s.node==="leader_win"){const cliff=img("assets/cats/Cliffspring.webp","grieving-cat","Cliffspring");wrap.append(img("assets/cats/Kestralstar.webp","fallen-cat","Kestralstar"),cliff);if(l.who==="Cliffspring")speakerSprite=cliff}
+ if(s.node==="leader_win"){const cliff=img("assets/cats/Cliffspring.webp","victor-cat","Cliffspring");wrap.append(img("assets/cats/Kestralstar.webp","fallen-cat","Kestralstar"),cliff);if(l.who==="Cliffspring")speakerSprite=cliff}
  else if(D.cats[shown]&&!s.deaths.includes(shown)){const art=character(shown);wrap.append(...art);if(l.who===shown)speakerSprite=art[1]}
  if(l.who==="You")speakerSprite=wrap.heroSprite;
  const endMotion=express(wrap,speakerSprite,l.text,{hero:l.who==="You"});
@@ -312,7 +342,7 @@ function dialogueView(){
  if(l.who){const name=el("div","speaker",l.who==="You"?"YOU":l.who.toUpperCase());name.style.color=D.cats[l.who]?.color||"#e3dfb9";box.append(name)}
  const line=el("p","speech-text"+(!l.who?" narration":""));box.append(line);
  const row=el("div","speech-actions"),next=btn("NEXT >",()=>{if(typingFinish){typingFinish();return}if(advance(s))commit()});row.append(next);
- if(choices){const list=el("div","choices");list.hidden=true;let number=0;d.choices.forEach((ch,i)=>{if(!eligible(s,ch))return;number++;const b=btn("",()=>{if(advance(s,i))commit()});b.append(el("span","choice-icon",String(number)+">"),el("span","",ch.text));list.append(b)});box.append(list,row);typeLine(l.text,line,()=>{endMotion();list.hidden=false;row.hidden=true})}
+ if(choices){const list=el("div","choices");list.hidden=true;let number=0;d.choices.forEach((ch,i)=>{if(!eligible(s,ch))return;number++;const b=btn("",()=>{if(advance(s,i))commit()},s.node==="leader_win"&&ch.to==="cliff_betray"?"danger-choice":"");b.append(el("span","choice-icon",String(number)+">"),el("span","",ch.text));list.append(b)});box.append(list,row);typeLine(l.text,line,()=>{endMotion();list.hidden=false;row.hidden=true})}
  else{box.append(row);typeLine(l.text,line,endMotion)}
  wrap.append(box);return wrap
 }
@@ -336,15 +366,19 @@ function fightView(){
 }
 function deadView(){const w=el("div","death-screen");w.append(el("h1","","YOU DIED"),el("p","","The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
 function endingView(){
- const info=D.endings[s.outcome],wrap=el("div","ending-scene"),box=el("div","ending-box");
- wrap.append(backdrop(s.outcome==="leader"&&s.flood?"ending-leader-flood.jpg":"ending-"+s.outcome+".jpg"),el("div","scene-shade"));
- const cast={flood:["Littlefall","Cliffspring"],tragedy:["Coldsky","Cliffspring"],detained:[],escaped:["Coldsky"],leader:["Cliffspring"]}[s.outcome]||[];
+ const unchanged=s.flags.kestralTalk&&["tragedy","flood"].includes(s.outcome);
+ const legacyLeader=s.outcome==="leader"&&isAlive(s,"Cliffspring");
+ const info=D.endings[legacyLeader?"cliff_leader":s.outcome],wrap=el("div","ending-scene"),box=el("div","ending-box");
+ const coup=["leader","cliff_leader"].includes(s.outcome);
+ wrap.append(backdrop(coup?(s.flood?"ending-leader-flood.jpg":"ending-leader.jpg"):unchanged&&!s.flood?"ending-unchanged.jpg":"ending-"+s.outcome+".jpg"),el("div","scene-shade"));
+ const cast={flood:["Littlefall","Cliffspring"],tragedy:["Coldsky","Cliffspring"],detained:[],escaped:["Coldsky"],leader:legacyLeader?["Cliffspring"]:[],cliff_leader:["Cliffspring"]}[s.outcome]||[];
  if(s.companion&&!cast.includes("Calderasnow")&&s.outcome!=="detained")cast.push("Calderasnow");
  const group=["You",...cast.filter(x=>s.met.includes(x)&&!s.deaths.includes(x))];
  group.forEach((cat,i)=>{const portrait=img(cat==="You"?"assets/ui/player.png":"assets/cats/"+cat+".webp","ending-cat",cat);portrait.style.left=(8+i*84/group.length)+"%";portrait.style.width=Math.min(30,82/group.length)+"%";wrap.append(portrait)});
- box.append(el("h1","",info.title),el("p","",info.text));
- if(s.outcome==="leader"&&s.flood)box.append(el("p","","From your new seat, you can see the drowned city."));
- if(s.outcome!=="detained"&&s.outcome!=="leader"){const home=s.home==="stay"?"You stay and try to repair what remains.":s.home==="return"?"You take the road east. The past is still there.":"You leave Saffron City behind.";box.append(el("p","",home));if(s.companion&&!s.deaths.includes("Calderasnow"))box.append(el("p","","Calderasnow stays beside you."));if(s.harm>0)box.append(el("small","","You used someone else's trust to get what you wanted."));}
+ box.append(el("h1","",unchanged?"Nothing changes":info.title),el("p","",info.text));
+ if(unchanged)box.append(el("p","","Kestralstar remains Towerclan's leader. The patrols continue under the same leadership."));
+ if(s.outcome==="leader"&&!legacyLeader&&s.flood)box.append(el("p","","From your new seat, you can see the drowned city."));
+ if(s.outcome!=="detained"&&!coup){const home=s.home==="stay"?"You stay and try to repair what remains.":s.home==="return"?"You take the road east. The past is still there.":"You leave Saffron City behind.";box.append(el("p","",home));if(s.companion&&!s.deaths.includes("Calderasnow"))box.append(el("p","","Calderasnow stays beside you."));if(s.harm>0&&!unchanged)box.append(el("small","","You used someone else's trust to get what you wanted."));}
  box.append(btn("CEMETERY",graves),btn("BIOGRAPHIES",bio),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{atTitle=true;render()}));wrap.append(box);return wrap;
 }
 function render(){
@@ -363,7 +397,7 @@ function stat(k,v){const row=el("div","stat");row.append(el("span","",k),el("spa
 function bio(){
  if(!s)return;const body=el("div");if(!s.met.length)body.append(el("p","","You haven't met anyone yet."));
  for(const name of s.met){const cat=D.cats[name],card=el("div","bio-entry"),info=el("div");if(name!=="Brassstar")card.append(img("assets/cats/"+name+".webp","bio-portrait",name));
- info.append(el("h3","",name),el("p","",cat.clan+" / "+cat.role+" / "+cat.sex),el("p","",cat.bio));
+ info.append(el("h3","",name),el("p","",cat.clan+" / "+(name==="Cliffspring"&&(s.outcome==="cliff_leader"||s.outcome==="leader"&&isAlive(s,"Cliffspring"))?"Leader":cat.role)+" / "+cat.sex),el("p","",name==="Cliffspring"&&s.outcome==="cliff_leader"?"Towerclan’s new leader. She has increased patrols and border guards.":cat.bio));
  if(name==="Littlefall"&&s.flags.darkmoonKnown)info.append(el("p","","Darkmoon was his older littermate."));
  if(s.deaths.includes(name))info.append(el("p","bio-dead","Deceased"));
  else if(bond(s,name)>=3)info.append(el("p","bio-close","Close friend"));
