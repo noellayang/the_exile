@@ -53,7 +53,7 @@ const scenes={
  glass_done:s([n("He returns to his work. A little bundle of healing leaves sits beside his paws.")],"@map",[]),
  rust_intro:s([n("You step on a screw. Take it?")],null,[c("YES","rust_attack",{item:"screw"}),c("NO","rust_attack")]),
  rust_attack:s([n("A tall white cat springs from a heap of metal."),p("You","What the—"),p("Calderasnow","Prepare to die!!!")],"@fight"),
- rust_win:s([n("The white cat falls to the ground. He's terribly thin."),n("The scrapyard is full of little bones. You haven't seen a single mouse."),p("Acornburr","Calderasnow. Who's this?"),p("Calderasnow","A rogue. I had him for a second..."),p("You","I came in peace. I've been travelling for four days."),p("Acornburr","No entry to Rustclan. Brassstar's orders. Now move your paws back over that line."),p("You","He's starving. You're still making him fight?"),p("Acornburr","His patrol isn't over."),n("You step back across the border. Acornburr looks satisfied."),n("He looks at Calderasnow, then walks away.")],null,[c("Use the healing herb.","rust_heal",{}, {item:"herb"}),c("Leave him for now.","@wounded")]),
+ rust_win:s([n("The white cat falls to the ground. He's terribly thin."),n("The scrapyard is full of little bones. You haven't seen a single mouse."),p("Acornburr","Calderasnow. Who's this?"),p("Calderasnow","A rogue. I had them for a second..."),p("You","I came in peace. I've been travelling for four days."),p("Acornburr","No entry to Rustclan. Brassstar's orders. Now move your paws back over that line."),p("You","He's starving. You're still making him fight?"),p("Acornburr","His patrol isn't over."),n("You step back across the border. Acornburr looks satisfied."),n("He looks at Calderasnow, then walks away.")],null,[c("Use the healing herb.","rust_heal",{}, {item:"herb"}),c("Leave him for now.","@wounded")]),
  rust_wait:s([n("Calderasnow is breathing shallowly. He watches you, too tired to move.")],null,[c("Use the healing herb.","rust_heal",{}, {item:"herb"}),c("Leave him for now.","@map")]),
  rust_heal:s([n("You put the medicine where Reedtail told you. After a while, Calderasnow gets up."),p("Calderasnow","What? You're giving ME medicine?"),p("You","You looked like you needed it."),n("He looks at you a moment, then runs into the yard.")],"@healed"),
  rail_mourn:s([n("A Rustclan patrol passes you on the way to the railway. You ask about the white cat."),p("Acornburr","Patrol information. Not for outsiders."),n("You have no idea whether Calderasnow survived.")],"rail_intro"),
@@ -65,7 +65,7 @@ const scenes={
  p("You","It is so cold here."),
  p("Coldsky","Is it? This clan is always cold. You can freeze your brain off!"),
  p("You","Why do you still live here?"),
- p("Coldsky","Huh, I don't know! But one thing is, the other clans will slash your throat the you cross their border."),
+ p("Coldsky","Huh, I don't know! But one thing is, the other clans will slash your throat the moment you cross their border."),
  p("Coldsky","So unfortunately, everyone hates being a Railclan cat. Even Railclan cats."),
  n("She pushes a loose steel plate over a puddle."),
  p("Coldsky","But least the steel stuff lasts. Not like wood...and tastes pretty good if you miss the taste of blood.")
