@@ -183,14 +183,15 @@ function battleAllies(s,opponent){const allies=[];if(s.companion&&isAlive(s,"Cal
 function fight(s,move){
  if(s.mode!=="fight"||!["scratch","bite","guard"].includes(move))return false;
  const f=s.fight,spec=battleSpecs[f.opponent];f.turn++;
- let dmg=move==="scratch"?14:move==="bite"?(f.turn%2?22:0):0;
+ // Bite always connects: heavier damage, but a heavier counterattack.
+ let dmg=move==="scratch"?14:move==="bite"?22:0;
  const allies=battleAllies(s,f.opponent);
  const assist=move!=="guard"?allies.length*2:0;
  dmg+=assist;f.enemy=clamp(f.enemy-dmg,0,f.enemyMax);
  if(f.enemy===0){s.health=clamp(s.health-(f.playerMax-f.player),1,100);s.fight=null;if(f.opponent==="Kestralstar")kill(s,"Kestralstar");scene(s,f.opponent==="Littlefall"&&s.flags.littleMoral?"little_tragedy_moral":spec.win);return true}
  const enemy=move==="guard"?Math.max(4,spec.damage-6):move==="bite"?spec.damage+5:spec.damage;
  f.player=clamp(f.player-enemy,0,f.playerMax);
- f.log=move==="guard"?"You hold your ground. "+enemy+" damage.":(dmg?"You dealt "+dmg+" damage.":"Your bite missed.")+(assist?" "+allies.join(" & ")+" assist (+"+assist+").":"")+" "+f.opponent+" retaliates: "+enemy+".";
+ f.log=move==="guard"?"You hold your ground. "+enemy+" damage.":("You dealt "+dmg+" damage.")+(assist?" "+allies.join(" & ")+" assist (+"+assist+").":"")+" "+f.opponent+" retaliates: "+enemy+".";
  if(f.player===0){if(spec.lose==="flood"){s.fight=null;scene(s,"flood")}else{s.mode="dead";s.health=0;s.node=null}}
  return true;
 }
@@ -245,7 +246,7 @@ function checkpointMenu(){const body=el("div");if(!points.length)body.append(el(
 function commit(){if(!points.length&&s.phase==="explore"&&s.mode==="map"&&s.place==="street")recordCheckpoint(checkpoint({...s,mode:"location"}),false);save();render()}
 function stopTyping(){clearInterval(typingTimer);typingFinish=null}
 function typeLine(value,p,ready){
- if(typeof window==="undefined"||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){p.textContent=value;ready();return}
+ if(typeof window==="undefined"||window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){p.textContent=value;ready();return}
  p.textContent="";let i=0;
  typingFinish=()=>{clearInterval(typingTimer);p.textContent=value;typingFinish=null;ready()};
  typingTimer=setInterval(()=>{p.textContent=value.slice(0,++i);if(i>=value.length)typingFinish?.()},26);
@@ -362,7 +363,7 @@ function fightView(){
  for(const cat of allies){const member=el("div","battle-member");member.append(img("assets/cats/"+cat+".webp","battle-ally-sprite",cat),el("div","battle-ally-label",cat.toUpperCase()+"  +2"));team.append(member)}
  if(allies.length)w.append(team);
  const top=el("div","combat-top");top.append(hp("YOU",f.player,f.playerMax),hp(f.opponent.toUpperCase(),f.enemy,f.enemyMax));w.append(top);
- const box=el("section","speech combat-panel");box.append(el("div","speaker","FIGHT"+(allies.length?"  /  ALLIES +"+allies.length*2:"")),el("p","speech-text",f.log));const row=el("div","combat-options");for(const [k,l] of [["scratch","SCRATCH"],["bite","BITE"],["guard","GUARD"]])row.append(btn(l,()=>{if(fight(s,k))commit()}));box.append(row);w.append(box);return w
+ const box=el("section","speech combat-panel");box.append(el("div","speaker","FIGHT"+(allies.length?"  /  ALLIES +"+allies.length*2:"")),el("p","speech-text",f.log));const row=el("div","combat-options");for(const [k,l,hint] of [["scratch","SCRATCH","14 damage; normal counterattack."],["bite","BITE","22 damage; counterattack deals 5 extra damage."],["guard","GUARD","No damage dealt; reduces the counterattack."]]){const b=btn(l,()=>{if(fight(s,k))commit()});b.title=hint;row.append(b)}box.append(row);w.append(box);return w
 }
 function deadView(){const w=el("div","death-screen");w.append(el("h1","","YOU DIED"),el("p","","The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
 function endingView(){
@@ -412,7 +413,7 @@ function bag(){
  body.append(btn("CAT BIOGRAPHIES",bio));modal("BAG",body)
 }
 function confirmNew(){modal("NEW STORY","Replace your current save?",[btn("YES",start),btn("NO",closeModal)])}
-function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items and food. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
+function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items and food. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
 function menu(){modal("MENU",storage?"Your story saves on this device.":"Local saving is unavailable. Keep this tab open.",[btn("RESUME",closeModal),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{closeModal();atTitle=true;render()}),btn("NEW STORY",()=>saveData?confirmNew():start()),btn("CONTROLS",help)])}
 $("map-btn").addEventListener("click",()=>{if(!s)return;if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()});
 $("journal-btn").addEventListener("click",bag);$("bio-btn").addEventListener("click",bio);$("menu-btn").addEventListener("click",menu);$("close-modal").addEventListener("click",closeModal);
