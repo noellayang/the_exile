@@ -36,7 +36,7 @@ const epilogues={
   "Forest (55 km)",
   "You stand there for a while. Then you keep walking."
  ]},
- mountains:{title:"Somewhere Else",art:"ending-mountains.png",alt:"Two cats sit beside a small fire under a starry sky in the mountains.",lines:s=>[
+ mountains:{title:"Somewhere Else",art:"ending_mountains.webp",alt:"Calderasnow sits beside the black silhouette of the protagonist in the warm light of a campfire.",lines:s=>[
   "10 moons later.",
   "CALDERASNOW: Look. It's snowing up there already.",
   ...(s.deaths.includes("Brassstar")?["CALDERASNOW: I still think about the yard sometimes. Do you?"]:["CALDERASNOW: It's funny. I haven't been on a patrol in ten moons."]),
@@ -498,11 +498,26 @@ function fightView(){
  const top=el("div","combat-top");top.append(hp("YOU",f.player,f.playerMax),hp(f.opponent.toUpperCase(),f.enemy,f.enemyMax));w.append(top);
  const box=el("section","speech combat-panel");box.append(el("div","speaker","FIGHT"+(allies.length?"  /  ALLIES +"+allies.length*2:"")),el("p","speech-text",f.log));const row=el("div","combat-options");for(const [k,l,hint] of [["scratch","SCRATCH","14 damage; normal counterattack."],["bite","BITE","22 damage; counterattack deals 5 extra damage."],["guard","GUARD","No damage dealt; reduces the counterattack."]]){const b=btn(l,()=>{if(fight(s,k))commit()});b.title=hint;row.append(b)}box.append(row);w.append(box);return w
 }
-function deadView(){const w=el("div","death-screen");w.append(el("h1","",s.deathCause==="overdose"?"YOU DIED OF AN OVERDOSE":"YOU DIED"),el("p","",s.deathCause==="overdose"?"The conversation has ended.":"The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
+function deathActions(target){
+ if(points.length)target.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));
+ target.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));
+}
+function deadView(){
+ if(s.deathCause==="overdose"){
+  const w=el("section","illustrated-ending overdose-ending"),art=el("div","epilogue-art"),frame=el("div","epilogue-frame");
+  frame.append(img("assets/backgrounds/ending-overdose.png","epilogue-picture","A solitary blue lily between rocks beside dark, still water."));
+  art.append(frame);
+  const panel=el("section","epilogue-panel overdose-panel");
+  panel.append(el("h1","overdose-title","YOU DIED OF AN OVERDOSE"),el("p","overdose-caption","The conversation has ended."));
+  const controls=el("div","epilogue-controls");deathActions(controls);panel.append(controls);w.append(art,panel);return w;
+ }
+ const w=el("div","death-screen");
+ w.append(el("h1","","YOU DIED"),el("p","","The city has no place for the careless."));deathActions(w);return w;
+}
 function epilogueView(id){
  const info=epilogues[id],lines=info.lines(s),step=clamp(Number.isInteger(s.epilogueStep)?s.epilogueStep:0,0,lines.length);
  const wrap=el("section","illustrated-ending"+(step===0?" epilogue-opening":"")),art=el("div","epilogue-art");
- const frame=el("div","epilogue-frame");
+ const frame=el("div","epilogue-frame"+(id==="mountains"?" epilogue-frame-mountains":""));
  frame.append(img("assets/backgrounds/"+info.art,"epilogue-picture",info.alt));
  // The road illustration already includes the earned flower. On other
  // illustrations, position the original collectible over the pictured cat.
