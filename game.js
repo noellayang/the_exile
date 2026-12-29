@@ -26,7 +26,7 @@ function offer(s,id){
 function collectCopper(s){if(!shrineKnown(s)||s.mode!=="location"||s.place!=="shrine"||hasItem(s,"offering")||spent(s,"offering"))return false;add(s,"offering");return true}
 function canTakeGrass(s){return s.mode==="location"&&s.place==="glass"&&s.flags.glassVisited&&isAlive(s,"Reedtail")&&!s.flood&&!hasItem(s,"grass")&&!spent(s,"grass")}
 function takeGrass(s){if(!canTakeGrass(s))return false;scene(s,"grass_take");return true}
-function canTalkGrass(s){return ["location","map"].includes(s.mode)&&!["prison","night","morning"].includes(s.phase)&&hasItem(s,"grass")&&(s.grassSessions||0)<5}
+function canTalkGrass(s){return ["location","map"].includes(s.mode)&&hasItem(s,"grass")&&(s.grassSessions||0)<5}
 function canFarewell(s){return canTalkGrass(s)&&(s.grassSessions||0)>0&&!s.grassFarewell&&s.outcome==="tragedy"&&s.phase==="aftermath"}
 function talkGrass(s,farewell=false){
  if(!canTalkGrass(s)||farewell&&!canFarewell(s))return false;
@@ -488,14 +488,16 @@ function offerMenu(result=null){
  }
  const ids=offerable(s);
  if(!ids.length)body.append(el("p","","You have nothing left to offer."));
- else {body.append(el("p","","Leave an object from your bag. You cannot take it back."));for(const id of ids)body.append(iconAction("OFFER: "+D.artifacts[id],"paw",()=>{const item=offer(s,id);if(item){commit();offerMenu(item)}},"offer-item"))}
+ else {body.append(el("p","","Leave an object from your bag. You cannot take it back."));for(const id of ids)body.append(iconAction("OFFER: "+D.artifacts[id],id==="grass"?"grass":"paw",()=>{const item=offer(s,id);if(item){commit();offerMenu(item)}},"offer-item"))}
  body.append(btn("RETURN TO BAG",bag));modal("OFFERING SITE",body);
 }
 function grassPrompt(farewell=false){
  if(!canTalkGrass(s)||farewell&&!canFarewell(s))return;
- if(!farewell&&(s.grassSessions||0)>=4){
-  modal("SPECIAL GRASS","You do not feel well. The grass has become dangerous. You can leave it alone.",[btn("STOP FOR NOW",bag),btn("KEEP TALKING",()=>{closeModal();if(talkGrass(s))commit()},"danger-choice")]);
- }else if(talkGrass(s,farewell)){closeModal();commit()}
+ // The same precaution appears for every use, without revealing story progress.
+ modal("SPECIAL GRASS","You should be careful with how much you have.",[
+  btn("CANCEL",()=>bag("items")),
+  btn("EAT",()=>{if(talkGrass(s,farewell)){closeModal();commit()}else bag("items")},"grass-confirm")
+ ]);
 }
 function bag(tab="items"){
  if(!s)return;if(!["items","status","records"].includes(tab))tab="items";
@@ -509,11 +511,23 @@ function bag(tab="items"){
  if(tab==="items"){
   const carried=s.items.filter(id=>hasItem(s,id)),list=el("div","bag-list");
   if(!carried.length)list.append(el("p","","Nothing yet."));
-  for(const id of carried){const row=el("div","bag-item");row.append(uiIcon("paw"),el("span","",D.artifacts[id]));list.append(row)}
+  for(const id of carried){
+   const row=el("div","bag-item"+(id==="grass"?" grass-item":""));
+   row.append(uiIcon(id==="grass"?"grass":"paw"),el("span","item-name",D.artifacts[id]));
+   if(id==="grass"){
+    const ready=canTalkGrass(s);
+    const use=btn("EAT",()=>grassPrompt(),"grass-eat",!ready);
+    use.setAttribute("aria-label","Eat special grass");
+    if(!ready)use.title="Finish the current scene first.";
+    row.append(use);
+   }
+   list.append(row);
+   if(id==="grass"&&!canTalkGrass(s))list.append(el("p","grass-unavailable","Finish the current scene first."));
+  }
   body.append(list);
   if(s.mode==="location"){const eatButton=iconAction("Eat ration","paw",()=>{if(eat(s)){commit();bag("items");notify("You ate a ration.")}},"bag-action",s.supplies+" left");eatButton.disabled=s.supplies<1;body.append(eatButton)} 
   if(s.mode==="location"&&s.place==="shrine"&&shrineKnown(s))body.append(iconAction("OFFER SOMETHING","offer",()=>offerMenu(),"bag-action"));
-  if(canTalkGrass(s)){body.append(iconAction("TALK TO GRASS","talk",()=>grassPrompt(),"bag-action"));if(canFarewell(s))body.append(iconAction("SAY GOODBYE TO GRASS","talk",()=>grassPrompt(true),"bag-action"))}
+  if(canFarewell(s))body.append(iconAction("SAY GOODBYE TO GRASS","grass",()=>grassPrompt(true),"bag-action"));
  }else if(tab==="status"){
   body.append(stat("Rations",s.supplies),stat("Conscience",s.morality+"/100"));
   if(guilt(s)==="Extinguished")body.append(el("p","guilt-cleared",D.guiltCleared));
@@ -529,7 +543,7 @@ function bag(tab="items"){
  modal("BAG",body)
 }
 function confirmNew(){modal("NEW STORY","Replace your current save?",[btn("YES",start),btn("NO",closeModal)])}
-function help(){modal("CONTROLS","Choose a location on the city map. Gold encounter arrows advance the story; pawprints collect objects, the golden star saves, and the pale blue star opens the offering site. Other actions appear under Look around. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your guilt status. After learning about the offering site, offer unused objects at the highest tower. Objects cannot be collected twice after use. Reedtail’s special grass unlocks optional conversations in the bag; you can stop at any time. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
+function help(){modal("CONTROLS","Choose a location on the city map. Gold encounter arrows advance the story; pawprints collect objects, the golden star saves, and the pale blue star opens the offering site. Other actions appear under Look around. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your guilt status. After learning about the offering site, offer unused objects at the highest tower. Objects cannot be collected twice after use. Use the EAT button beside Reedtail’s special grass in the bag during exploration. It opens optional conversations; you can stop at any time. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
 function menu(){modal("MENU",storage?"Your story saves on this device.":"Local saving is unavailable. Keep this tab open.",[btn("RESUME",closeModal),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{closeModal();atTitle=true;render()}),btn("NEW STORY",()=>saveData?confirmNew():start()),btn("CONTROLS",help)])}
 $("map-btn").addEventListener("click",()=>{if(!s)return;if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()});
 $("journal-btn").addEventListener("click",bag);$("bio-btn").addEventListener("click",bio);$("menu-btn").addEventListener("click",menu);$("close-modal").addEventListener("click",closeModal);
