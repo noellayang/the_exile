@@ -16,6 +16,10 @@ function add(s,id){if(!spent(s,id)&&!s.items.includes(id))s.items.push(id)}
 function spend(s,id){s.spentItems=s.spentItems||[];if(!s.spentItems.includes(id))s.spentItems.push(id);s.items=s.items.filter(x=>x!==id)}
 function shrineKnown(s){return !!s.flags.shrineKnown||["tower","cliff","little","politics","final","night","morning","aftermath","ending"].includes(s.phase)}
 function guilt(s){return D.guiltStages[Math.min((s.offered||[]).length,D.guiltStages.length-1)]}
+function bluelilyUnlocked(s){return guilt(s)==="Extinguished"}
+function wearsBlueLily(s){return s.flags.blueLily===true}
+function canTakeBlueLily(s){return bluelilyUnlocked(s)&&!wearsBlueLily(s)&&((s.mode==="location"&&s.place==="cemetery")||s.mode==="ending")}
+function takeBlueLily(s){if(!canTakeBlueLily(s))return false;s.flags.blueLily=true;return true}
 function offerable(s){return shrineKnown(s)&&s.mode==="location"&&s.place==="shrine"?s.items.filter(id=>hasItem(s,id)&&D.offerings[id]):[]}
 function offer(s,id){
  if(!offerable(s).includes(id))return false;
@@ -256,7 +260,7 @@ function reflectionText(s,index,fallback){
  }
  return fallback;
 }
-const E={hasItem,spent,guilt,offerable,offer,shrineKnown,collectCopper,canTakeGrass,takeGrass,canTalkGrass,canFarewell,talkGrass,reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
+const E={hasItem,spent,guilt,bluelilyUnlocked,wearsBlueLily,canTakeBlueLily,takeBlueLily,offerable,offer,shrineKnown,collectCopper,canTakeGrass,takeGrass,canTalkGrass,canFarewell,talkGrass,reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id);
 let saveData=null,s=null,atTitle=true,storage=true,timer,typingTimer,typingFinish=null,points=[];
@@ -295,7 +299,18 @@ function notify(text){$("notice").textContent=text;clearTimeout(timer);timer=set
 function start(){points=[];storePoints();s=stateNew();atTitle=false;closeModal();commit()}
 function resume(){if(!saveData)return;s=saveData;atTitle=false;closeModal();render()}
 function backdrop(name){return img("assets/backgrounds/"+name,"backdrop")}
-function player(){return img("assets/ui/player.png","player","You")}
+// The flower is a separate pixel-art CSS accessory; the original sprite is untouched.
+function blueLily(cls=""){
+ const flower=el("span","blue-lily"+(cls?" "+cls:""));
+ flower.setAttribute("aria-hidden","true");flower.append(el("span","lily-stem"),el("span","lily-bloom"));return flower;
+}
+function player(cls="player"){
+ if(!wearsBlueLily(s))return img("assets/ui/player.png",cls,"You");
+ const portrait=el("div",cls+" lily-wearer"),art=el("div","lily-wearer-art");
+ portrait.setAttribute("role","img");portrait.setAttribute("aria-label","You, wearing a blue lily");
+ portrait.alt="You"; // retained for sprite identification and animation tests
+ art.append(img("assets/ui/player.png","lily-player-image"),blueLily("lily-on-cat"));portrait.append(art);return portrait;
+}
 function character(name,idle=false){
   if(!D.cats[name]||name==="Brassstar")return [];
   return [el("div","character-glow"),img("assets/cats/"+name+".webp","character cutout"+(idle?" idle":""),name)];
@@ -332,6 +347,20 @@ const actor={glass_intro:"Reedtail",rust_intro:null,rust_wait:"Calderasnow",rail
 function graves(){
  const body=el("div");for(const g of D.initialGraves){const card=el("div","grave-entry");card.append(el("h3","",g.name),el("p","",g.text));body.append(card)}
  for(const name of s.deaths){const card=el("div","grave-entry");card.append(el("h3","",name),el("p","","Remembered by Saffron City."));body.append(card)}
+ if(bluelilyUnlocked(s)){
+  const card=el("div","grave-entry bluelily-grave");
+  if(canTakeBlueLily(s)){
+   const take=btn("",()=>{if(takeBlueLily(s)){closeModal();commit()}},"bluelily-pick");
+   take.setAttribute("aria-label","Take the blue lily from Bluelily’s grave");
+   const inscription=el("span","bluelily-inscription");
+   inscription.append(el("span","bluelily-name","Bluelily"),el("span","bluelily-description","Roses are red, lilies are blue."));
+   take.append(inscription,blueLily("grave-lily"));card.append(take);
+  }else{
+   card.append(el("h3","","Bluelily"),el("p","","Roses are red, lilies are blue."));
+   if(!wearsBlueLily(s))card.append(blueLily("grave-lily"));
+  }
+  body.append(card);
+ }
  modal("CEMETERY",body)
 }
 const buildingSigns={
@@ -444,7 +473,7 @@ function endingView(){
  const cast={flood:["Littlefall","Cliffspring"],tragedy:["Coldsky","Cliffspring"],detained:[],escaped:["Coldsky"],leader:legacyLeader?["Cliffspring"]:[],cliff_leader:["Cliffspring"]}[s.outcome]||[];
  if(s.companion&&!cast.includes("Calderasnow")&&s.outcome!=="detained")cast.push("Calderasnow");
  const group=["You",...cast.filter(x=>s.met.includes(x)&&!s.deaths.includes(x))];
- group.forEach((cat,i)=>{const portrait=img(cat==="You"?"assets/ui/player.png":"assets/cats/"+cat+".webp","ending-cat",cat);portrait.style.left=(8+i*84/group.length)+"%";portrait.style.width=Math.min(30,82/group.length)+"%";wrap.append(portrait)});
+ group.forEach((cat,i)=>{const portrait=cat==="You"?player("ending-cat"):img("assets/cats/"+cat+".webp","ending-cat",cat);portrait.style.left=(8+i*84/group.length)+"%";portrait.style.width=Math.min(30,82/group.length)+"%";wrap.append(portrait)});
  box.append(el("h1","",unchanged?"Nothing changes":info.title),el("p","",info.text));
  if(unchanged)box.append(el("p","","Kestralstar remains Towerclan's leader. The patrols continue under the same leadership."));
  if(s.outcome==="leader"&&!legacyLeader&&s.flood)box.append(el("p","","From your new seat, you can see the drowned city."));
