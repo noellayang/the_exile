@@ -19,7 +19,42 @@ function guilt(s){return D.guiltStages[Math.min((s.offered||[]).length,D.guiltSt
 function bluelilyUnlocked(s){return guilt(s)==="Extinguished"}
 function wearsBlueLily(s){return s.flags.blueLily===true}
 function canTakeBlueLily(s){return bluelilyUnlocked(s)&&!wearsBlueLily(s)&&((s.mode==="location"&&s.place==="cemetery")||s.mode==="ending")}
-function takeBlueLily(s){if(!canTakeBlueLily(s))return false;s.flags.blueLily=true;return true}
+function takeBlueLily(s){if(!canTakeBlueLily(s))return false;if(s.mode==="ending"&&s.epilogue===undefined)s.epilogue=resolveEpilogue(s);s.flags.blueLily=true;return true}
+// Illustrated epilogues preserve the original political outcome and deaths.
+function resolveEpilogue(s){
+ if(!["tragedy","flood","escaped"].includes(s.outcome))return null;
+ if(s.home==="return"&&bluelilyUnlocked(s)&&wearsBlueLily(s))return "road";
+ if(s.home==="wander"&&s.companion&&isAlive(s,"Calderasnow"))return "mountains";
+ if(s.home==="stay"&&s.outcome==="flood"&&s.flood&&isAlive(s,"Littlefall")&&bond(s,"Littlefall")>=3)return "water";
+ if(s.home==="stay"&&s.outcome==="tragedy"&&!s.flood&&s.flags.kestralTalk&&coalition(s)&&["Reedtail","Coldsky","Acornburr","Cliffspring"].every(cat=>isAlive(s,cat)))return "spring";
+ return null;
+}
+function epilogueFor(s){return s.epilogue===undefined?resolveEpilogue(s):s.epilogue}
+const epilogues={
+ road:{title:"The Road Home",art:"ending-road-home.png",alt:"An old road sign reads Forest 55 km. A little black cat wearing a blue lily faces the distant forest.",lines:()=>[
+  "You find an old road sign on the edge of town.",
+  "Forest (55 km)",
+  "You stand there for a while. Then you keep walking."
+ ]},
+ mountains:{title:"Somewhere Else",art:"ending-mountains.png",alt:"Two cats sit beside a small fire under a starry sky in the mountains.",lines:s=>[
+  "10 moons later.",
+  "CALDERASNOW: Look. It's snowing up there already.",
+  ...(s.deaths.includes("Brassstar")?["CALDERASNOW: I still think about the yard sometimes. Do you?"]:["CALDERASNOW: It's funny. I haven't been on a patrol in ten moons."]),
+  "CALDERASNOW: Shall we go a little further tomorrow?"
+ ]},
+ water:{title:"The Fifth Floor",art:"ending-glowing-water.png",alt:"Two cats sit on a high rooftop above a flooded city, watching luminous fish swim in the water.",lines:()=>[
+  "Some time later.",
+  "LITTLEFALL: Look. There's another one.",
+  "You watch the little fish swim through what used to be a window.",
+  "LITTLEFALL: I didn't know they could be that colour."
+ ]},
+ spring:{title:"The First Spring",art:"ending-first-spring.png",alt:"Spring sunlight over a reclaimed city, with plants growing in the scrapyard and clean water beside old railway tracks.",lines:()=>[
+  "The following spring.",
+  "The scrapyard has mice again. Acornburr says there are too many of them.",
+  "Coldsky has found a place where the water runs clear. It's above ground.",
+  "Reedtail has run out of pots. There are plants growing in the old patrol office now."
+ ]}
+};
 function offerable(s){return shrineKnown(s)&&s.mode==="location"&&s.place==="shrine"?s.items.filter(id=>hasItem(s,id)&&D.offerings[id]):[]}
 function offer(s,id){
  if(!offerable(s).includes(id))return false;
@@ -197,7 +232,7 @@ function transition(s,target){
  case "@prison":s.phase="prison";s.place="prison";s.goal="prison";s.mode="location";s.node=null;s.line=0;break;
  case "@detained":s.outcome="detained";s.phase="ending";s.mode="ending";s.home="stay";break;
  case "@escaped":after(s,"escaped");break;
- case "@end":s.phase="ending";s.mode="ending";s.node=null;s.line=0;break;
+ case "@end":s.phase="ending";s.mode="ending";s.node=null;s.line=0;s.epilogue=resolveEpilogue(s);s.epilogueStep=0;break;
  case "@grass_take":add(s,"grass");s.mode="location";s.node=null;s.line=0;break;
  case "@grass_done":s.mode=s.grassReturn==="map"?"map":"location";s.grassReturn=null;s.node=null;s.line=0;break;
  case "@grass_overdose":s.deathCause="overdose";s.health=0;s.mode="dead";s.node=null;s.line=0;s.grassReturn=null;break;
@@ -260,7 +295,7 @@ function reflectionText(s,index,fallback){
  }
  return fallback;
 }
-const E={hasItem,spent,guilt,bluelilyUnlocked,wearsBlueLily,canTakeBlueLily,takeBlueLily,offerable,offer,shrineKnown,collectCopper,canTakeGrass,takeGrass,canTalkGrass,canFarewell,talkGrass,reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
+const E={hasItem,spent,guilt,resolveEpilogue,epilogueFor,epilogues,bluelilyUnlocked,wearsBlueLily,canTakeBlueLily,takeBlueLily,offerable,offer,shrineKnown,collectCopper,canTakeGrass,takeGrass,canTalkGrass,canFarewell,talkGrass,reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id);
 let saveData=null,s=null,atTitle=true,storage=true,timer,typingTimer,typingFinish=null,points=[];
@@ -464,7 +499,33 @@ function fightView(){
  const box=el("section","speech combat-panel");box.append(el("div","speaker","FIGHT"+(allies.length?"  /  ALLIES +"+allies.length*2:"")),el("p","speech-text",f.log));const row=el("div","combat-options");for(const [k,l,hint] of [["scratch","SCRATCH","14 damage; normal counterattack."],["bite","BITE","22 damage; counterattack deals 5 extra damage."],["guard","GUARD","No damage dealt; reduces the counterattack."]]){const b=btn(l,()=>{if(fight(s,k))commit()});b.title=hint;row.append(b)}box.append(row);w.append(box);return w
 }
 function deadView(){const w=el("div","death-screen");w.append(el("h1","",s.deathCause==="overdose"?"YOU DIED OF AN OVERDOSE":"YOU DIED"),el("p","",s.deathCause==="overdose"?"The conversation has ended.":"The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
+function epilogueView(id){
+ const info=epilogues[id],lines=info.lines(s),step=clamp(Number.isInteger(s.epilogueStep)?s.epilogueStep:0,0,lines.length);
+ const wrap=el("section","illustrated-ending"+(step===0?" epilogue-opening":"")),art=el("div","epilogue-art");
+ const frame=el("div","epilogue-frame");
+ frame.append(img("assets/backgrounds/"+info.art,"epilogue-picture",info.alt));
+ // The road illustration already includes the earned flower. On other
+ // illustrations, position the original collectible over the pictured cat.
+ if(id!=="road"&&wearsBlueLily(s))frame.append(blueLily("epilogue-lily epilogue-lily-"+id));
+ art.append(frame);
+ const panel=el("section","epilogue-panel");panel.setAttribute("aria-live","polite");
+ const finished=step===lines.length;
+ panel.append(el("h1","epilogue-title",finished?info.title:""));
+ const line=lines[step];
+ if(!finished){
+  const dialogue=/^([A-Z]+): (.*)$/.exec(line);
+  if(dialogue)panel.append(el("div","epilogue-speaker",dialogue[1]));
+  panel.append(el("p","epilogue-caption",dialogue?dialogue[2]:line));
+  panel.append(btn("NEXT >",()=>{s.epilogue=id;s.epilogueStep=step+1;commit()},"epilogue-next"));
+ }else{
+  panel.append(el("p","epilogue-end-label","THE END"));
+  const controls=el("div","epilogue-controls");
+  controls.append(btn("CITY RECORD",()=>{const record=el("div");const original=D.endings[s.outcome];record.append(el("h3","",original.title),el("p","",original.text));if(s.flags.kestralTalk)record.append(el("p","","Kestralstar remains Towerclan's leader."));modal("CITY RECORD",record)}),btn("CEMETERY",graves),btn("BIOGRAPHIES",bio),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{atTitle=true;render()}));panel.append(controls);
+ }
+ wrap.append(art,panel);return wrap;
+}
 function endingView(){
+ const id=epilogueFor(s);if(Object.hasOwn(epilogues,id))return epilogueView(id);
  const unchanged=s.flags.kestralTalk&&["tragedy","flood"].includes(s.outcome);
  const legacyLeader=s.outcome==="leader"&&isAlive(s,"Cliffspring");
  const info=D.endings[legacyLeader?"cliff_leader":s.outcome],wrap=el("div","ending-scene"),box=el("div","ending-box");
