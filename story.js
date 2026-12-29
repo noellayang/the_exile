@@ -23,7 +23,22 @@ const places={
  prison:{name:"Mud chambers",image:"mud-chambers.jpg",point:[40,91]},
  east:{name:"East road",image:"east-road.jpg",point:[92,88],item:"road",inspect:"Road marker",inspectText:"Beyond the city there are miles of empty road."}
 };
-const artifacts={sign:"Saffron City sign",herb:"Healing herb",screw:"Loose screw",scrap:"Prey bones",timetable:"Train timetable",signal:"Broadcast plate",ledger:"Patrol ledger",marker:"Chalk marker",watermarks:"Flood marks",road:"Road marker",offering:"Copper offering",notice:"Evacuation notice"};
+const artifacts={sign:"Saffron City sign",herb:"Healing herb",screw:"Loose screw",scrap:"Prey bones",timetable:"Train timetable",signal:"Broadcast plate",ledger:"Patrol ledger",marker:"Chalk marker",watermarks:"Flood marks",road:"Road marker",offering:"Copper offering",notice:"Evacuation notice",grass:"Reedtail’s special grass"};
+// Offerings: an item can only be placed here once, even if it has another use.
+const gifts={
+ resourcefulness:"you are awarded with the gift of resourcefulness. You’re not sure what but a bit of weight has been taken off your back.",
+ forgiveness:"you are awarded the gift of forgiveness. Today feels a bit different than usual.",
+ foresight:"You are awarded the gift of foresight. You are slightly more cautious in your journey.",
+ sadness:"You are awarded the gift of sadness. It is somehow comforting.",
+ smile:"You are awarded the gift of a warm smile. It reminds you of KestralStar.",
+ forgetting:"You are awarded the gift of forgetting. You try to piece a memory, but they don’t fit together anymore. That’s a heavy feeling.",
+ realization:"You are awarded the gift of realization. You realize you should trim your claws.",
+ love:"You are awarded the gift of love. You realize the city is actually kind of colourful.",
+ movingOn:"You are awarded the gift of moving on."
+};
+const offerings={screw:"resourcefulness",herb:"forgiveness",timetable:"foresight",scrap:"sadness",ledger:"smile",notice:"forgetting",marker:"realization",sign:"love",road:"movingOn",signal:"foresight",watermarks:"sadness",offering:"love",grass:"forgetting"};
+const guiltStages=["Unstable","High","Moderate","Moderate","Mild","Mild","Low","Low","Fading","Extinguished"];
+const guiltCleared="All guilt has extinguished. You feel like this moment has changed your future, forever.";
 const initialGraves=[
  {name:"Darkmoon",text:"beloved but not forgotten. A single wilted rose sits atop the stone."},
  {name:"Gentlestar",text:"55th leader of Rustclan. We will always remember you for your brilliant leadership."},
@@ -31,6 +46,79 @@ const initialGraves=[
 ];
 const n=(text,bg)=>({who:"",text,bg}),p=(who,text)=>({who,text}),c=(text,to,effect={},req=null)=>({text,to,effect,req}),s=(lines,next,choices=[])=>({lines,next,choices});
 const scenes={
+ grass_take:s([p("You","Can I have some of that grass?"),p("Reedtail","Oh! You mean the special grass. I don't think you'll like it very much."),p("Reedtail","Please be careful. I've had quite enough patients today."),n("You put a little grass in your bag.")],"@grass_take"),
+ grass_1:s([
+  p("You","Hi grass."),
+  p("Grass","Hi"),
+  p("Grass","Do you miss your home?"),
+  p("You","Now that I think about it, yes, kind of."),
+  p("Grass","Why don’t you go back?"),
+  p("You","I can’t, I’ve been exiled."),
+  p("Grass","Why is that?"),
+  p("You","I can’t tell you."),
+  p("Grass","You’ve got to tell someone, or you’ll explode."),
+  p("You","I’d rather keep it to myself.")
+ ],"@grass_done"),
+ grass_2:s([
+  p("You","Hi grass."),
+  p("Grass","Hi. What’s up"),
+  p("You","I’m sad today"),
+  p("Grass","Why?"),
+  p("You","I don’t like it here"),
+  p("Grass","Oh. But the cats make it better, right?"),
+  p("You","Yes.")
+ ],"@grass_done"),
+ grass_3:s([
+  p("You","Hi grass"),
+  p("Grass","Hi. Bluelily says Bluelily misses you."),
+  p("You","…."),
+  p("Grass","I’m kidding."),
+  p("You","I thought so. You’re very silly to think that."),
+  p("Grass","Bluelily actually got engaged."),
+  p("You","Congratulations."),
+  {...p("Grass","Will you come back tomorrow?"),italic:true},
+  p("You","I don’t know."),
+  {...p("Grass","Ill be here."),italic:true},
+  p("You","You always are."),
+  {...p("Grass","I'm grass."),italic:true}
+ ],"@grass_done"),
+ grass_4:s([
+  p("You","Hi grass."),
+  p("Grass","Hi. There are newborns kits in the forest. They are adorable."),
+  p("You","I don’t care."),
+  p("Grass","There is a spotted one and a blue one."),
+  p("You","What are their names?"),
+  p("Grass","Bubblekit and Runningkit. Bubble, like spots. Get it?")
+ ],"@grass_done"),
+ grass_5:s([
+  p("You","Hi grass."),
+  p("Grass","Hi. We should stop talking."),
+  p("You","…"),
+  p("Grass","How is your day?"),
+  p("You","Pretty good. I had fun."),
+  p("Grass","Bluelily died today. They were buried by the rocks."),
+  p("You","…."),
+  p("Grass","They drowned, somehow. It was a pretty slow death."),
+  p("You","..."),
+  p("Grass","I think you know how the rest goes.")
+ ],"@grass_overdose"),
+ grass_farewell:s([
+  p("Grass","…okay. You look uncertain. What happened last night?"),
+  p("You","My friend died."),
+  p("You","I think I want to leave"),
+  p("Grass","That means we can’t see each other anymore. You’ll make me sad."),
+  p("You","You’re right"),
+  p("Grass","Is this goodbye?"),
+  p("You","I’m sure I’ll see you again, just not for a bit."),
+  p("Grass","Will you come back?"),
+  p("You","I don’t think so…"),
+  p("Grass","What will you miss most about the city?"),
+  p("You","The tall buildings."),
+  p("Grass","Oh, that’s a bad answer"),
+  p("You","Who are you to judge?"),
+  p("Grass","Bye bye."),
+  p("You","Bye, grass.")
+ ],"@grass_done"),
  intro:s([n("A lost cat comes to the edge of a faraway city…"),n("Welcome to Saffron City! We welcome you.","road-sign.jpg"),n("You have been travelling for four days since your banishment."),n("You need food. Somewhere to sleep would be nice too."),n("Two paths diverge in front of you.")],null,[c("Botanical conservatory","@map",{phase:"explore",goal:"glass"}),c("Scrapyard","@map",{phase:"explore",goal:"rust"})]),
  glass_intro:s([
  n("It smells like lilies. Purple flowers grow between the trees. Some dead prey lie beside them."),
@@ -69,7 +157,7 @@ const scenes={
  p("Coldsky","So unfortunately, everyone hates being a Railclan cat. Even Railclan cats."),
  n("She pushes a loose steel plate over a puddle."),
  p("Coldsky","But least the steel stuff lasts. Not like wood...and tastes pretty good if you miss the taste of blood.")
- ],null,[c("I found a screw. Would it fit?","rail_screw",{bond:{Coldsky:2},flag:"railHelp"},{item:"screw"}),c("Here. Let me help with that.","rail_help",{bond:{Coldsky:1},flag:"railHelp"}),c("What about Towerclan?","rail_city")]),
+ ],null,[c("I found a screw. Would it fit?","rail_screw",{bond:{Coldsky:2},flag:"railHelp",consume:"screw"},{item:"screw"}),c("Here. Let me help with that.","rail_help",{bond:{Coldsky:1},flag:"railHelp"}),c("What about Towerclan?","rail_city")]),
  rail_screw:s([p("Coldsky","You found this outside?! Look at that. Fits perfectly! I was starting to think I'd have to sit on the plate myself. Thanks, forest cat.")],"rail_city"),
  rail_help:s([p("Coldsky","Other end! No, the OTHER other end. ... Oh, that's better. Look at us. Two cats and we've already fixed something.")],"rail_city"),
  rail_city:s([p("You","Can't the cats above ground help?"),p("Coldsky","I would never ask help from them! They are too gullible to understand the glory of Railclan!"),p("Coldsky","Plus when it rains, Towerclan puts guards at the stairs and we can't get somewhere dry."),p("You","That doesn't sound fair."),p("Coldsky","Fair. That's a nice forest word! (coughs)"),p("Coldsky","I suggest you go to the tallest building if you're curious about the city. Stupid cats gather there sometimes.")],null,[c("I'll come back. I mean it.","rail_promise",{bond:{Coldsky:1}}),c("Thank you for telling me.","@shrine")]),
@@ -77,7 +165,7 @@ const scenes={
  shrine_cal:s([n("You find Calderasnow by the tallest building, the gathering site."),p("You","You look better."),n("Calderasnow looks in your direction but stays silent."),p("Calderasnow","So. How are you enjoying our beautiful city?")],null,[c("Yes. I think so.","shrine_yes",{bond:{Calderasnow:1},item:"notice"}),c("Not really.","shrine_no",{bond:{Calderasnow:1},item:"notice"})]),
  shrine_cal_warm:s([p("Calderasnow","I've been kicked out of Rustclan. They can go to hell for all Starclan can care."),p("You","What is Starclan?"),p("Calderasnow","Are you kidding me? It's where the dead cats go when they... well, die. Only the good ones, I guess."),p("You","Oh. How do you know?"),p("Calderasnow","Our ancestors used to see them. It's been a while. Cats say they see them now, but half the time they've been at Reedtail's special grass."),p("You","Do you?"),p("Calderasnow","Um. Maybe? Look, we're getting off topic."),p("Calderasnow","This is the offering site. If you're not starving, you can leave something here. Maybe your dead leader will show up."),n("An old box crackles. You hear a word: evacuation."),p("You","Did you hear that?"),p("Calderasnow","Yeah. That's why I come here. I don't know who it is.")],"shrine_cal_end"),
  shrine_cal_end:s([p("Calderasnow","Towerclan's up that way. They asked me six questions last time I went up. I only went up to borrow something. Watch what you tell them.")],"@tower"),
- shrine_reed:s([p("Reedtail","Oh! Hello again. Or just hello. Have we met?"),p("Reedtail","Calderasnow leaves copper here sometimes. For Starclan. The wires make funny sounds."),n("A cracked box whispers: evacuation ... north ..."),p("Reedtail","I used to answer it. I told it all about my plants. Never asked a single question about them."),p("Reedtail","Towerclan's up the roofs. They remember everything you say. I find that very impressive. A bit unpleasant, too.")],"@tower"),
+ shrine_reed:s([p("Reedtail","Oh! Hello again. Or just hello. Have we met?"),p("Reedtail","Calderasnow leaves copper here sometimes. For Starclan. The wires make funny sounds."),p("Reedtail","You can leave things here, too. Just not my pots, please. I need those."),n("A cracked box whispers: evacuation ... north ..."),p("Reedtail","I used to answer it. I told it all about my plants. Never asked a single question about them."),p("Reedtail","Towerclan's up the roofs. They remember everything you say. I find that very impressive. A bit unpleasant, too.")],"@tower"),
  tower_intro:s([n("A notice beside the stairwell reads: A strange-smelling cat has wandered into the city. If information is found, you MUST report it to Cliffspring!!"),p("Kestralstar","Oh! You must be our visitor from the forest. Come in, child. It is warmer inside."),p("You","What? Me?"),p("Kestralstar","Cliffspring tells me about every new arrival. Please do not mind the notices. She gets carried away with them sometimes."),p("Kestralstar","I'm Kestralstar. Have you eaten? There is a spare nest beside mine, and Cliffspring can show you around after supper."),p("Kestralstar","Why did you leave the forest?")],null,[c("I was told to leave.","tower_end"),c("Tell her part of the terrible thing you did.","tower_reveal",{exposure:1}),c("I would rather not say.","tower_end")]),
  tower_reveal:s([p("You","I told some cats a place was safe. I knew it wasn't. They trusted me."),p("Kestralstar","Oh, child. That must have been a difficult thing to carry all the way here."),n("She waits for you to continue, but you don't. She makes a small mark in her ledger.")],"tower_end"),
  tower_end:s([p("Kestralstar","Cliffspring will be expecting you. Eat something before you leave, dear. She will probably forget to stop for lunch.")],"@cliff"),
@@ -218,5 +306,5 @@ const endings={
  leader:{title:"The highest seat",text:"Kestralstar and Cliffspring are dead. The patrols now wait for your orders. Towerclan has a new leader, and it is you."},
  cliff_leader:{title:"The next patrol",text:"Kestralstar is dead. Cliffspring is Towerclan's new leader. She's doubled the patrols and added more border guards. You helped her take the position, but the city is not yours to rule."}
 };
-root.EXILE_STORY={cats,places,artifacts,initialGraves,scenes,debates,endings,reflections};
+root.EXILE_STORY={cats,places,artifacts,initialGraves,scenes,debates,endings,reflections,gifts,offerings,guiltStages,guiltCleared};
 })(globalThis);

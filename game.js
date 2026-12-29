@@ -5,19 +5,43 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const isAlive=(s,cat)=>!s.deaths.includes(cat);
 const bond=(s,cat)=>s.bonds[cat]||0;
 const coalition=s=>["glassSupport","railSupport","rustSupport","roofSupport"].every(x=>s.flags[x])&&!s.deaths.includes("Kestralstar")&&!s.deaths.includes("Brassstar");
-function stateNew(){return {version:6,mode:"dialogue",phase:"intro",place:"street",node:"intro",line:0,goal:"street",health:90,hunger:35,reputation:50,supplies:2,bonds:{},flags:{},items:[],met:[],deaths:[],history:[],rested:[],exposure:0,harm:0,companion:false,calWounded:false,flood:false,outcome:null,home:null,fight:null,debate:null,verdicts:{},morality:50,day:1,trialResult:null}}
+function stateNew(){return {version:6,mode:"dialogue",phase:"intro",place:"street",node:"intro",line:0,goal:"street",health:90,hunger:35,reputation:50,supplies:2,bonds:{},flags:{},items:[],met:[],deaths:[],history:[],rested:[],exposure:0,harm:0,companion:false,calWounded:false,flood:false,outcome:null,home:null,fight:null,debate:null,verdicts:{},morality:50,day:1,trialResult:null,spentItems:[],offered:[],grassSessions:0,grassFarewell:false,grassReturn:null,deathCause:null}}
 function eligible(s,ch){
  const r=ch.req;if(!r)return true;
- return (!r.item||s.items.includes(r.item))&&(!r.alive||isAlive(s,r.alive))&&(!r.bond||bond(s,r.bond[0])>=r.bond[1])&&(!r.flag||s.flags[r.flag])&&(!r.coalition||coalition(s))&&(!r.openness||(s.verdicts[r.openness[0]]?.openness||0)>=r.openness[1])&&(!r.pressure||(s.verdicts[r.pressure[0]]?.pressure||0)>=r.pressure[1]);
+ return (!r.item||hasItem(s,r.item))&&(!r.alive||isAlive(s,r.alive))&&(!r.bond||bond(s,r.bond[0])>=r.bond[1])&&(!r.flag||s.flags[r.flag])&&(!r.coalition||coalition(s))&&(!r.openness||(s.verdicts[r.openness[0]]?.openness||0)>=r.openness[1])&&(!r.pressure||(s.verdicts[r.pressure[0]]?.pressure||0)>=r.pressure[1]);
 }
-function add(s,id){if(!s.items.includes(id))s.items.push(id)}
+function spent(s,id){return (s.spentItems||[]).includes(id)||(s.offered||[]).includes(id)||(id==="herb"&&s.flags.calHealed)||(id==="screw"&&s.history.includes("I found a screw. Would it fit?"))}
+function hasItem(s,id){return s.items.includes(id)&&!spent(s,id)}
+function add(s,id){if(!spent(s,id)&&!s.items.includes(id))s.items.push(id)}
+function spend(s,id){s.spentItems=s.spentItems||[];if(!s.spentItems.includes(id))s.spentItems.push(id);s.items=s.items.filter(x=>x!==id)}
+function shrineKnown(s){return !!s.flags.shrineKnown||["tower","cliff","little","politics","final","night","morning","aftermath","ending"].includes(s.phase)}
+function guilt(s){return D.guiltStages[Math.min((s.offered||[]).length,D.guiltStages.length-1)]}
+function offerable(s){return shrineKnown(s)&&s.mode==="location"&&s.place==="shrine"?s.items.filter(id=>hasItem(s,id)&&D.offerings[id]):[]}
+function offer(s,id){
+ if(!offerable(s).includes(id))return false;
+ const before=guilt(s);s.offered=s.offered||[];spend(s,id);s.offered.push(id);
+ const status=guilt(s);
+ return {item:id,gift:D.gifts[D.offerings[id]],before,status,cleared:before!=="Extinguished"&&status==="Extinguished"};
+}
+function collectCopper(s){if(!shrineKnown(s)||s.mode!=="location"||s.place!=="shrine"||hasItem(s,"offering")||spent(s,"offering"))return false;add(s,"offering");return true}
+function canTakeGrass(s){return s.mode==="location"&&s.place==="glass"&&s.flags.glassVisited&&isAlive(s,"Reedtail")&&!s.flood&&!hasItem(s,"grass")&&!spent(s,"grass")}
+function takeGrass(s){if(!canTakeGrass(s))return false;scene(s,"grass_take");return true}
+function canTalkGrass(s){return ["location","map"].includes(s.mode)&&!["prison","night","morning"].includes(s.phase)&&hasItem(s,"grass")&&(s.grassSessions||0)<5}
+function canFarewell(s){return canTalkGrass(s)&&(s.grassSessions||0)>0&&!s.grassFarewell&&s.outcome==="tragedy"&&s.phase==="aftermath"}
+function talkGrass(s,farewell=false){
+ if(!canTalkGrass(s)||farewell&&!canFarewell(s))return false;
+ s.grassReturn=s.mode;
+ if(farewell){s.grassFarewell=true;scene(s,"grass_farewell")}
+ else {s.grassSessions=(s.grassSessions||0)+1;scene(s,"grass_"+s.grassSessions)}
+ return true;
+}
 function meet(s,name){if(D.cats[name]&&!s.met.includes(name))s.met.push(name)}
 function kill(s,name){if(!s.deaths.includes(name))s.deaths.push(name);if(name==="Calderasnow")s.calWounded=false}
 function discover(s){meet(s,D.scenes[s.node]?.lines[s.line]?.who)}
 function effect(s,e={}){
  for(const k of ["hunger","health","reputation","supplies"])if(Number.isFinite(e[k]))s[k]=clamp(s[k]+e[k],0,k==="supplies"?9:100);
  for(const [cat,val] of Object.entries(e.bond||{}))s.bonds[cat]=clamp(bond(s,cat)+val,0,4);
- if(e.item)add(s,e.item);if(e.flag)s.flags[e.flag]=true;if(e.phase)s.phase=e.phase;if(e.goal)s.goal=e.goal;
+ if(e.item)add(s,e.item);if(e.consume)spend(s,e.consume);if(e.flag)s.flags[e.flag]=true;if(e.phase)s.phase=e.phase;if(e.goal)s.goal=e.goal;
  if(e.exposure)s.exposure+=e.exposure;if(e.harm){s.harm+=e.harm;s.morality=clamp(s.morality-e.harm*6,0,100)}if(e.companion)s.companion=true;if(e.kill)kill(s,e.kill);if(e.home)s.home=e.home;
 }
 function scene(s,node){if(!D.scenes[node])throw Error("Unknown scene "+node);s.mode="dialogue";s.node=node;s.line=0;discover(s)}
@@ -76,7 +100,7 @@ function objective(s){
 function enter(s,place){if(s.mode!=="map"||!unlocked(s).includes(place))return false;if(s.place!==place){s.hunger=clamp(s.hunger+3,0,100);if(s.hunger>=85)s.health=clamp(s.health-5,1,100)}s.place=place;s.mode="location";return true}
 function talk(s,index=0){if(s.mode!=="location")return false;const act=actions(s)[index];if(!act)return false;if(act.node==="rail_intro"&&s.calWounded){s.calWounded=false;s.flags.calUnhealed=true;scene(s,"rail_mourn");return true}if(act.node==="cal_shrine_late")s.flags.calLate=true;scene(s,act.node);return true}
 function openMap(s){if(s.mode!=="location"||s.phase==="prison")return false;map(s);return true}
-function inspect(s){if(s.mode!=="location")return false;const pl=D.places[s.place];if(!pl?.item||s.items.includes(pl.item)||s.flood&&["glass","rust","rail"].includes(s.place)||s.place==="glass"&&!s.flags.glassVisited)return false;add(s,pl.item);return true}
+function inspect(s){if(s.mode!=="location")return false;const pl=D.places[s.place];if(!pl?.item||hasItem(s,pl.item)||spent(s,pl.item)||s.flood&&["glass","rust","rail"].includes(s.place)||s.place==="glass"&&!s.flags.glassVisited)return false;add(s,pl.item);return true}
 function rest(s){if(s.mode!=="location"||s.place!=="camp"||s.rested.includes(s.phase))return false;s.rested.push(s.phase);effect(s,{health:15,hunger:-8});return true}
 function eat(s){if(s.mode!=="location"||s.supplies<1)return false;effect(s,{supplies:-1,hunger:-25});return true}
 function after(s,which){s.outcome=which;s.phase="aftermath";s.goal="east";map(s)}
@@ -142,9 +166,9 @@ function transition(s,target){
   map(s);break;
  case "@fight":beginFight(s,"Calderasnow");break;
  case "@wounded":s.flags.rustVisited=true;s.calWounded=true;s.goal="rail";map(s);break;
- case "@healed":s.flags.calHealed=true;s.flags.rustVisited=true;s.calWounded=false;s.bonds.Calderasnow=2;s.items=s.items.filter(x=>x!=="herb");s.goal="rail";map(s);break;
+ case "@healed":s.flags.calHealed=true;s.flags.rustVisited=true;s.calWounded=false;s.bonds.Calderasnow=2;spend(s,"herb");s.goal="rail";map(s);break;
  case "@shrine":phase(s,"shrine","shrine");break;
- case "@tower":phase(s,"tower","camp");break;
+ case "@tower":s.flags.shrineKnown=true;phase(s,"tower","camp");break;
  case "@cliff":phase(s,"cliff","crossing");break;
  case "@little":case "@politics":
   if(s.exposure>=2){s.place="camp";scene(s,"detention")}
@@ -170,6 +194,9 @@ function transition(s,target){
  case "@detained":s.outcome="detained";s.phase="ending";s.mode="ending";s.home="stay";break;
  case "@escaped":after(s,"escaped");break;
  case "@end":s.phase="ending";s.mode="ending";s.node=null;s.line=0;break;
+ case "@grass_take":add(s,"grass");s.mode="location";s.node=null;s.line=0;break;
+ case "@grass_done":s.mode=s.grassReturn==="map"?"map":"location";s.grassReturn=null;s.node=null;s.line=0;break;
+ case "@grass_overdose":s.deathCause="overdose";s.health=0;s.mode="dead";s.node=null;s.line=0;s.grassReturn=null;break;
  default:throw Error("Unknown transition "+target);
  }
 }
@@ -229,7 +256,7 @@ function reflectionText(s,index,fallback){
  }
  return fallback;
 }
-const E={reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
+const E={hasItem,spent,guilt,offerable,offer,shrineKnown,collectCopper,canTakeGrass,takeGrass,canTalkGrass,canFarewell,talkGrass,reflectionText,stateNew,eligible,enter,openMap,talk,advance,inspect,rest,eat,valid,background,unlocked,actions,objective,fight,bond,coalition,debateChoice,debateNext,acceptResult,battleAllies,LIMIT,canCheckpoint,checkpoint,restoreCheckpoint,SAVE_POINTS};root.EXILE_ENGINE=E;
 if(typeof document==="undefined")return;
 const $=id=>document.getElementById(id);
 let saveData=null,s=null,atTitle=true,storage=true,timer,typingTimer,typingFinish=null,points=[];
@@ -283,7 +310,7 @@ function express(wrap,sprite,words,{brief=false,hero=false}={}){
 function title(){
   const content=el("div");content.append(backdrop("title-city.jpg"),el("div","scene-shade"));
   const box=el("section","title-panel");box.append(el("h1","","THE EXILE"),el("p","","A hundred winters after the humans left."));
-  const actions=el("div","title-buttons");if(saveData)actions.append(btn("> CONTINUE",resume));if(points.length)actions.append(btn("> LOAD SAVE",checkpointMenu));actions.append(btn("> "+(saveData?"NEW STORY":"BEGIN"),()=>saveData?confirmNew():start()),btn("> CONTROLS",help));box.append(actions,el("p","content-note","Contains non-graphic character death and suicide."));content.append(box,el("span","title-caption","A story in the empty city"));return content
+  const actions=el("div","title-buttons");if(saveData)actions.append(btn("> CONTINUE",resume));if(points.length)actions.append(btn("> LOAD SAVE",checkpointMenu));actions.append(btn("> "+(saveData?"NEW STORY":"BEGIN"),()=>saveData?confirmNew():start()),btn("> CONTROLS",help));box.append(actions,el("p","content-note","Contains non-graphic character death, suicide and overdose."));content.append(box,el("span","title-caption","A story in the empty city"));return content
 }
 function sceneBase(place,override=null){
  const wrapper=el("div"),hero=player();wrapper.heroSprite=hero;wrapper.append(backdrop(override||background(s,place)),el("div","scene-shade"),el("div","location-label",D.places[place].name+"  /  DAY "+s.day),hero);return wrapper
@@ -307,8 +334,15 @@ function locationView(){
  if(acts.length){const stack=el("div","hotspot-list");acts.forEach((x,i)=>stack.append(btn("[ TALK ] "+x.label,()=>{if(talk(s,i))commit()},"hotspot-action")));wrap.append(stack)}
  if(s.companion&&!s.deaths.includes("Calderasnow")&&s.phase!=="prison"){wrap.append(btn("[ PARTNER ] Calderasnow",()=>modal("CALDERASNOW",s.flood?"I keep thinking about the yard. I don't know what I'm supposed to feel.":"I'll stay with you. Just tell me where we're going."),"hotspot partner"));}
  if(s.place==="cemetery")wrap.append(btn("[ LOOK ] Gravestones",graves,"hotspot inspect"));
- else if(pl.item&&!s.items.includes(pl.item)&&!(s.flood&&["glass","rust","rail"].includes(s.place))&&!(s.place==="glass"&&!s.flags.glassVisited))wrap.append(btn("[ LOOK ] "+pl.inspect,()=>{if(inspect(s)){commit();notify(pl.inspectText)}},"hotspot inspect"));
+ else if(pl.item&&!hasItem(s,pl.item)&&!spent(s,pl.item)&&!(s.flood&&["glass","rust","rail"].includes(s.place))&&!(s.place==="glass"&&!s.flags.glassVisited))wrap.append(btn("[ LOOK ] "+pl.inspect,()=>{if(inspect(s)){commit();notify(pl.inspectText)}},"hotspot inspect"));
  if(s.flood&&["glass","rust","rail"].includes(s.place))wrap.append(el("div","flood-caption","Nothing answers here."));
+ const extras=el("div","extra-actions");
+ if(s.place==="shrine"&&shrineKnown(s)){
+  extras.append(btn("[ OFFER ]",offerMenu,"extra-action"));
+  if(!hasItem(s,"offering")&&!spent(s,"offering"))extras.append(btn("[ LOOK ] Loose copper",()=>{if(collectCopper(s)){commit();notify("Found a copper offering.")}},"extra-action"))
+ }
+ if(canTakeGrass(s))extras.append(btn("[ TALK ] Ask about special grass",()=>{if(takeGrass(s))commit()},"extra-action"));
+ if(extras.children.length)wrap.append(extras);
  if(buildingSigns[s.place])wrap.append(btn("[ READ SIGN ]",()=>showSign(s.place),"hotspot sign-hotspot"));
  if(s.place==="camp"&&!["night","morning"].includes(s.phase)&&!s.rested.includes(s.phase))wrap.append(btn("[ REST ]",()=>{if(rest(s)){commit();notify("You rested.")}},"hotspot camp"));
  if(canCheckpoint(s)){const b=btn("",()=>recordCheckpoint(),"save-star");b.append(el("span","star-icon","✦"),el("span","star-label","SAVE"));b.setAttribute("aria-label","Save at "+SAVE_POINTS[s.place]);wrap.append(b)}
@@ -330,7 +364,7 @@ function mapView(){
 function dialogueView(){
  const d=D.scenes[s.node],raw=d.lines[s.line],l=s.node==="no_challenge_reflection"?{...raw,text:reflectionText(s,s.line,raw.text)}:raw;
  const cutsceneBackdrops={cal_kill:"ending-rust-conflict.jpg",cliff_accident:"ending-roof-accident.jpg",little_tragedy:"sluice.jpg",little_tragedy_moral:"sluice.jpg",night_sleep:"roof-night.jpg",rail_discovery:"rail-morning.jpg",flood:"ending-flood.jpg",flood_unseen:"ending-flood.jpg",leader_win:s.flood?"ending-leader-flood.jpg":"ending-leader.jpg",kestral_last:s.flood?"ending-leader-flood.jpg":"ending-unchanged.jpg",no_challenge_reflection:"east-road.jpg",cliff_betray:s.flood?"ending-leader-flood.jpg":"ending-leader.jpg"};
- const special=cutsceneBackdrops[s.node],wrap=sceneBase(s.place,s.node==="leader_win"?special:l.bg||special);if(special&&s.line===0)wrap.className="consequence-opening";
+ const special=cutsceneBackdrops[s.node],wrap=sceneBase(s.place,s.node==="leader_win"?special:l.bg||special);if(special&&s.line===0)wrap.className="consequence-opening";if(/^grass_(?:[1-5]|farewell)$/.test(s.node))wrap.append(el("div","grass-haze"));
  let shown=l.who;
  if(!D.cats[shown])for(let i=s.line-1;i>=0;i--)if(D.cats[d.lines[i].who]){shown=d.lines[i].who;break}
  let speakerSprite=null;
@@ -341,7 +375,7 @@ function dialogueView(){
  if(s.node==="rail_discovery"&&s.line>=9)wrap.append(el("div","covered-cat"));
  const choices=s.line===d.lines.length-1&&d.choices.length>0,box=el("section","speech"+(choices?" has-choices":""));box.setAttribute("aria-live","polite");
  if(l.who){const name=el("div","speaker",l.who==="You"?"YOU":l.who.toUpperCase());name.style.color=D.cats[l.who]?.color||"#e3dfb9";box.append(name)}
- const line=el("p","speech-text"+(!l.who?" narration":""));box.append(line);
+ const line=el("p","speech-text"+(!l.who?" narration":"")+(l.italic?" grass-italic":""));box.append(line);
  const row=el("div","speech-actions"),next=btn("NEXT >",()=>{if(typingFinish){typingFinish();return}if(advance(s))commit()});row.append(next);
  if(choices){const list=el("div","choices");list.hidden=true;let number=0;d.choices.forEach((ch,i)=>{if(!eligible(s,ch))return;number++;const b=btn("",()=>{if(advance(s,i))commit()},s.node==="leader_win"&&ch.to==="cliff_betray"?"danger-choice":"");b.append(el("span","choice-icon",String(number)+">"),el("span","",ch.text));list.append(b)});box.append(list,row);typeLine(l.text,line,()=>{endMotion();list.hidden=false;row.hidden=true})}
  else{box.append(row);typeLine(l.text,line,endMotion)}
@@ -365,7 +399,7 @@ function fightView(){
  const top=el("div","combat-top");top.append(hp("YOU",f.player,f.playerMax),hp(f.opponent.toUpperCase(),f.enemy,f.enemyMax));w.append(top);
  const box=el("section","speech combat-panel");box.append(el("div","speaker","FIGHT"+(allies.length?"  /  ALLIES +"+allies.length*2:"")),el("p","speech-text",f.log));const row=el("div","combat-options");for(const [k,l,hint] of [["scratch","SCRATCH","14 damage; normal counterattack."],["bite","BITE","22 damage; counterattack deals 5 extra damage."],["guard","GUARD","No damage dealt; reduces the counterattack."]]){const b=btn(l,()=>{if(fight(s,k))commit()});b.title=hint;row.append(b)}box.append(row);w.append(box);return w
 }
-function deadView(){const w=el("div","death-screen");w.append(el("h1","","YOU DIED"),el("p","","The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
+function deadView(){const w=el("div","death-screen");w.append(el("h1","",s.deathCause==="overdose"?"YOU DIED OF AN OVERDOSE":"YOU DIED"),el("p","",s.deathCause==="overdose"?"The conversation has ended.":"The city has no place for the careless."));if(points.length)w.append(btn("RESTORE LAST SAVE",()=>loadPoint(points[points.length-1])),btn("CHOOSE SAVE POINT",checkpointMenu));w.append(btn("RESTART STORY",confirmNew),btn("TITLE",()=>{atTitle=true;render()}));return w}
 function endingView(){
  const unchanged=s.flags.kestralTalk&&["tragedy","flood"].includes(s.outcome);
  const legacyLeader=s.outcome==="leader"&&isAlive(s,"Cliffspring");
@@ -405,15 +439,39 @@ function bio(){
  card.append(info);body.append(card)}
  modal("CAT BIOGRAPHIES",body)
 }
+function offerMenu(result=null){
+ if(!s||s.mode!=="location"||s.place!=="shrine"||!shrineKnown(s))return;
+ const body=el("div","offering-menu");
+ body.append(stat("GUILT",guilt(s)));
+ if(result){
+  const gift=el("div","offering-gift");
+  gift.append(el("p","",result.gift),el("p","guilt-change","GUILT: "+(result.before!==result.status?result.before+" → "+result.status:result.status+(result.status==="Extinguished"?"":" (easing)"))));
+  if(result.cleared)gift.append(el("p","guilt-cleared",D.guiltCleared));
+  body.append(gift);
+ }
+ const ids=offerable(s);
+ if(!ids.length)body.append(el("p","","You have nothing left to offer."));
+ else {body.append(el("p","","Leave an object from your bag. You cannot take it back."));for(const id of ids)body.append(btn("OFFER: "+D.artifacts[id],()=>{const item=offer(s,id);if(item){commit();offerMenu(item)}},"offer-item"))}
+ body.append(btn("RETURN TO BAG",bag));modal("OFFERING SITE",body);
+}
+function grassPrompt(farewell=false){
+ if(!canTalkGrass(s)||farewell&&!canFarewell(s))return;
+ if(!farewell&&(s.grassSessions||0)>=4){
+  modal("SPECIAL GRASS","You do not feel well. The grass has become dangerous. You can leave it alone.",[btn("STOP FOR NOW",bag),btn("KEEP TALKING",()=>{closeModal();if(talkGrass(s))commit()},"danger-choice")]);
+ }else if(talkGrass(s,farewell)){closeModal();commit()}
+}
 function bag(){
- if(!s)return;const body=el("div");body.append(stat("Hunger",s.hunger+"/100"),stat("Health",s.health+"/100"),stat("Rations",s.supplies),stat("Conscience",s.morality+"/100"));
+ if(!s)return;const body=el("div");body.append(stat("Hunger",s.hunger+"/100"),stat("Health",s.health+"/100"),stat("Rations",s.supplies),stat("Conscience",s.morality+"/100"),stat("GUILT",guilt(s)));
  if(s.mode==="location")body.append(btn("Eat ration",()=>{if(eat(s)){commit();bag();notify("You ate a ration.")}},"",s.supplies<1));
  body.append(el("h3","","Reasoning results"));for(const x of Object.values(s.verdicts))body.append(el("p","",x.result));
- body.append(el("h3","","Found objects"));if(!s.items.length)body.append(el("p","","Nothing yet."));s.items.forEach(id=>body.append(el("p","","- "+D.artifacts[id])));
+ body.append(el("h3","","Found objects"));const carried=s.items.filter(id=>hasItem(s,id));if(!carried.length)body.append(el("p","","Nothing yet."));carried.forEach(id=>body.append(el("p","","- "+D.artifacts[id])));
+ if(s.mode==="location"&&s.place==="shrine"&&shrineKnown(s))body.append(btn("OFFER SOMETHING",()=>offerMenu()));
+ if(canTalkGrass(s)){body.append(btn("TALK TO GRASS",()=>grassPrompt()));if(canFarewell(s))body.append(btn("SAY GOODBYE TO GRASS",()=>grassPrompt(true)))}
+ if((s.offered||[]).length){body.append(el("h3","","Offerings"));for(const id of s.offered)body.append(el("p","","- "+D.artifacts[id]));if(guilt(s)==="Extinguished")body.append(el("p","guilt-cleared",D.guiltCleared));}
  body.append(btn("CAT BIOGRAPHIES",bio));modal("BAG",body)
 }
 function confirmNew(){modal("NEW STORY","Replace your current save?",[btn("YES",start),btn("NO",closeModal)])}
-function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items and food. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
+function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your guilt status. After learning about the offering site, offer unused objects at the highest tower. Objects cannot be collected twice after use. Reedtail’s special grass unlocks optional conversations in the bag; you can stop at any time. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
 function menu(){modal("MENU",storage?"Your story saves on this device.":"Local saving is unavailable. Keep this tab open.",[btn("RESUME",closeModal),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{closeModal();atTitle=true;render()}),btn("NEW STORY",()=>saveData?confirmNew():start()),btn("CONTROLS",help)])}
 $("map-btn").addEventListener("click",()=>{if(!s)return;if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()});
 $("journal-btn").addEventListener("click",bag);$("bio-btn").addEventListener("click",bio);$("menu-btn").addEventListener("click",menu);$("close-modal").addEventListener("click",closeModal);
