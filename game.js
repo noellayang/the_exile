@@ -264,6 +264,19 @@ try{const raw=localStorage.getItem(SAVE);if(raw){const parsed=JSON.parse(raw);if
 try{const loaded=JSON.parse(localStorage.getItem(CHECKPOINTS)||"[]");if(Array.isArray(loaded))points=loaded.filter(x=>restoreCheckpoint(x))}catch{}
 const el=(tag,cls,text)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x};
 function btn(label,handler,cls="",disabled=false){const x=el("button",cls,label);x.type="button";x.disabled=disabled;x.addEventListener("click",handler);return x}
+function uiIcon(kind){
+ const glyph={talk:"›",sign:"▤",rest:"☾",partner:"◌",grave:"†",map:"↗",save:"✦",offer:"✧",paw:""}[kind]||"";
+ const icon=el("span","ui-icon icon-"+kind,glyph);icon.setAttribute("aria-hidden","true");return icon;
+}
+function iconAction(label,kind,handler,cls="",detail=""){
+ const b=btn("",handler,"icon-action "+cls);b.append(uiIcon(kind));
+ const words=el("span","action-words");words.append(el("span","action-label",label));
+ if(detail)words.append(el("span","action-detail",detail));
+ b.append(words);b.setAttribute("aria-label",label);return b;
+}
+function worldMarker(label,kind,handler,detail){
+ return iconAction(label,kind,handler,"world-marker marker-"+kind,detail);
+}
 function img(src,cls,alt=""){const x=el("img",cls);x.src=src;x.alt=alt;x.draggable=false;return x}
 function save(){if(!s)return;saveData=s;try{localStorage.setItem(SAVE,JSON.stringify(s));storage=true}catch{storage=false}}
 function storePoints(){try{localStorage.setItem(CHECKPOINTS,JSON.stringify(points))}catch{}}
@@ -330,36 +343,58 @@ const buildingSigns={
 function showSign(place){const sign=buildingSigns[place];if(!sign)return;const card=el("div","warning-sign");card.append(el("h3","",sign.title),el("p","",sign.body),el("small","",sign.sub));modal("INSPECT SIGN",card)}
 function locationView(){
  const wrap=sceneBase(s.place),acts=actions(s),pl=D.places[s.place];
+ wrap.className="location-scene";
  const a=acts[0];if(a&&s.met.includes(actor[a.node])&&!s.deaths.includes(actor[a.node]))wrap.append(...character(actor[a.node],true));
- if(acts.length){const stack=el("div","hotspot-list");acts.forEach((x,i)=>stack.append(btn("[ TALK ] "+x.label,()=>{if(talk(s,i))commit()},"hotspot-action")));wrap.append(stack)}
- if(s.companion&&!s.deaths.includes("Calderasnow")&&s.phase!=="prison"){wrap.append(btn("[ PARTNER ] Calderasnow",()=>modal("CALDERASNOW",s.flood?"I keep thinking about the yard. I don't know what I'm supposed to feel.":"I'll stay with you. Just tell me where we're going."),"hotspot partner"));}
- if(s.place==="cemetery")wrap.append(btn("[ LOOK ] Gravestones",graves,"hotspot inspect"));
- else if(pl.item&&!hasItem(s,pl.item)&&!spent(s,pl.item)&&!(s.flood&&["glass","rust","rail"].includes(s.place))&&!(s.place==="glass"&&!s.flags.glassVisited))wrap.append(btn("[ LOOK ] "+pl.inspect,()=>{if(inspect(s)){commit();notify(pl.inspectText)}},"hotspot inspect"));
  if(s.flood&&["glass","rust","rail"].includes(s.place))wrap.append(el("div","flood-caption","Nothing answers here."));
- const extras=el("div","extra-actions");
- if(s.place==="shrine"&&shrineKnown(s)){
-  extras.append(btn("[ OFFER ]",offerMenu,"extra-action"));
-  if(!hasItem(s,"offering")&&!spent(s,"offering"))extras.append(btn("[ LOOK ] Loose copper",()=>{if(collectCopper(s)){commit();notify("Found a copper offering.")}},"extra-action"))
+
+ // One coherent group of in-world markers instead of scattered rectangular buttons.
+ const markers=el("div","world-markers");
+ if(canCheckpoint(s))markers.append(worldMarker("SAVE","save",()=>recordCheckpoint(),"Checkpoint"));
+ if(s.place==="shrine"&&shrineKnown(s))markers.append(worldMarker("Offering site","offer",()=>offerMenu(),"Leave an object"));
+ if(pl.item&&!hasItem(s,pl.item)&&!spent(s,pl.item)&&!(s.flood&&["glass","rust","rail"].includes(s.place))&&!(s.place==="glass"&&!s.flags.glassVisited)){
+  markers.append(worldMarker(pl.inspect,"paw",()=>{if(inspect(s)){commit();notify(pl.inspectText)}},"Collect"));
  }
- if(canTakeGrass(s))extras.append(btn("[ TALK ] Ask about special grass",()=>{if(takeGrass(s))commit()},"extra-action"));
- if(extras.children.length)wrap.append(extras);
- if(buildingSigns[s.place])wrap.append(btn("[ READ SIGN ]",()=>showSign(s.place),"hotspot sign-hotspot"));
- if(s.place==="camp"&&!["night","morning"].includes(s.phase)&&!s.rested.includes(s.phase))wrap.append(btn("[ REST ]",()=>{if(rest(s)){commit();notify("You rested.")}},"hotspot camp"));
- if(canCheckpoint(s)){const b=btn("",()=>recordCheckpoint(),"save-star");b.append(el("span","star-icon","✦"),el("span","star-label","SAVE"));b.setAttribute("aria-label","Save at "+SAVE_POINTS[s.place]);wrap.append(b)}
- if(s.phase!=="prison")wrap.append(btn("[ OPEN CITY MAP ]",()=>{if(openMap(s))commit()},"hotspot travel"));
+ if(s.place==="shrine"&&shrineKnown(s)&&!hasItem(s,"offering")&&!spent(s,"offering")){
+  markers.append(worldMarker("Loose copper","paw",()=>{if(collectCopper(s)){commit();notify("Found a copper offering.")}},"Collect"));
+ }
+ if(markers.children.length)wrap.append(markers);
+
+ // An encounter gets the strongest text contrast. Secondary actions share the same dock.
+ const dock=el("section","scene-dock");
+ const encounters=el("div","encounter-list");
+ acts.forEach((x,i)=>encounters.append(iconAction(x.label,"talk",()=>{if(talk(s,i))commit()},"encounter-action")));
+ if(encounters.children.length){
+  dock.append(el("div","dock-label","ENCOUNTER"),encounters);
+ }
+ const extras=el("div","scene-extras");
+ if(canTakeGrass(s))extras.append(iconAction("Ask about special grass","talk",()=>{if(takeGrass(s))commit()},"side-action"));
+ if(s.place==="cemetery")extras.append(iconAction("Gravestones","grave",graves,"side-action"));
+ if(buildingSigns[s.place])extras.append(iconAction("READ SIGN","sign",()=>showSign(s.place),"side-action"));
+ if(s.place==="camp"&&!["night","morning"].includes(s.phase)&&!s.rested.includes(s.phase))extras.append(iconAction("Rest here","rest",()=>{if(rest(s)){commit();notify("You rested.")}},"side-action"));
+ if(s.companion&&!s.deaths.includes("Calderasnow")&&s.phase!=="prison")extras.append(iconAction("Calderasnow","partner",()=>modal("CALDERASNOW",s.flood?"I keep thinking about the yard. I don't know what I'm supposed to feel.":"I'll stay with you. Just tell me where we're going."),"side-action"));
+ if(extras.children.length){dock.append(el("div","dock-label secondary-label","LOOK AROUND"),extras)}
+ if(dock.children.length)wrap.append(dock);
  return wrap
 }
 function mapView(){
- const wrap=el("section","map-screen");wrap.append(el("h1","map-title","SAFFRON CITY"));
+ const wrap=el("section","map-screen");wrap.append(el("h1","map-title","Saffron City"));
  const mapEl=el("div","map-layout");mapEl.append(backdrop(s.flood?"city-map-flooded.jpg":"city-map.jpg"));
- const allowed=unlocked(s);
+ const allowed=unlocked(s),index=el("div","map-index");
  for(const [id,pl] of Object.entries(D.places)){
    if(id==="prison"&&!allowed.includes(id))continue;
    const active=actions(s,id).length>0&&allowed.includes(id),unlockedNow=allowed.includes(id);
-   const b=btn((active?"* ":!unlockedNow?"? ":"")+pl.name,()=>{if(enter(s,id))commit()},"map-point"+(active?" active":!unlockedNow?" locked":id===s.place?" current":""),!unlockedNow);
-   b.style.left=pl.point[0]+"%";b.style.top=pl.point[1]+"%";b.setAttribute("aria-label",pl.name+(active?", available encounter":!unlockedNow?", locked":""));mapEl.append(b);
+   const cls=active?" active":!unlockedNow?" locked":id===s.place?" current":"";
+   const travel=()=>{if(enter(s,id))commit()};
+   const b=btn("",travel,"map-point"+cls,!unlockedNow);
+   const dot=el("span","map-pin",active?"!":!unlockedNow?"·":"◇");dot.setAttribute("aria-hidden","true");
+   b.append(dot,el("span","map-point-name",pl.name));
+   b.style.left=pl.point[0]+"%";b.style.top=pl.point[1]+"%";
+   b.setAttribute("aria-label",pl.name+(active?", available encounter":!unlockedNow?", locked":""));b.title=pl.name+(active?" — an encounter awaits":"");
+   mapEl.append(b);
+   if(unlockedNow){const link=btn("",travel,"map-index-link"+cls);link.append(el("span","index-dot",active?"!":"◇"),el("span","",pl.name));index.append(link)}
  }
- wrap.append(mapEl,el("p","map-legend","* Available encounter    ? Locked territory"));return wrap
+ const legend=el("div","map-legend");legend.append(el("span","legend-active","! Encounter"),el("span","legend-available","◇ Open"),el("span","legend-locked","· Locked"));
+ wrap.append(mapEl,legend,index);return wrap
 }
 function dialogueView(){
  const d=D.scenes[s.node],raw=d.lines[s.line],l=s.node==="no_challenge_reflection"?{...raw,text:reflectionText(s,s.line,raw.text)}:raw;
@@ -421,8 +456,10 @@ function render(){
  $("stage").replaceChildren(atTitle?title():s.mode==="map"?mapView():s.mode==="location"?locationView():s.mode==="dialogue"?dialogueView():s.mode==="debate"?debateView():s.mode==="result"?resultView():s.mode==="fight"?fightView():s.mode==="dead"?deadView():endingView());
  $("hud").hidden=atTitle||["ending","dead","fight"].includes(s?.mode);
  $("objective").textContent=atTitle?"":objective(s);
+ $("objective").hidden=atTitle||!["map","location"].includes(s?.mode);
  $("map-btn").disabled=!!s&&(["dialogue","debate","result"].includes(s.mode)||s.phase==="prison");
- $("map-btn").textContent=s?.mode==="map"?"[ BACK ]":"[ MAP ]";
+ $("map-btn").textContent=s?.mode==="map"?"Back":"Map";
+ $("map-btn").setAttribute("aria-label",s?.mode==="map"?"Return to current location":"Open city map");
 }
 function modal(title,textOrNode,buttons=[]){
   $("modal-title").textContent=title;const body=$("modal-body");body.replaceChildren(typeof textOrNode==="string"?el("p","",textOrNode):textOrNode);body.append(...buttons);$("modal").hidden=false;$("close-modal").focus()
@@ -451,7 +488,7 @@ function offerMenu(result=null){
  }
  const ids=offerable(s);
  if(!ids.length)body.append(el("p","","You have nothing left to offer."));
- else {body.append(el("p","","Leave an object from your bag. You cannot take it back."));for(const id of ids)body.append(btn("OFFER: "+D.artifacts[id],()=>{const item=offer(s,id);if(item){commit();offerMenu(item)}},"offer-item"))}
+ else {body.append(el("p","","Leave an object from your bag. You cannot take it back."));for(const id of ids)body.append(iconAction("OFFER: "+D.artifacts[id],"paw",()=>{const item=offer(s,id);if(item){commit();offerMenu(item)}},"offer-item"))}
  body.append(btn("RETURN TO BAG",bag));modal("OFFERING SITE",body);
 }
 function grassPrompt(farewell=false){
@@ -460,18 +497,39 @@ function grassPrompt(farewell=false){
   modal("SPECIAL GRASS","You do not feel well. The grass has become dangerous. You can leave it alone.",[btn("STOP FOR NOW",bag),btn("KEEP TALKING",()=>{closeModal();if(talkGrass(s))commit()},"danger-choice")]);
  }else if(talkGrass(s,farewell)){closeModal();commit()}
 }
-function bag(){
- if(!s)return;const body=el("div");body.append(stat("Hunger",s.hunger+"/100"),stat("Health",s.health+"/100"),stat("Rations",s.supplies),stat("Conscience",s.morality+"/100"),stat("GUILT",guilt(s)));
- if(s.mode==="location")body.append(btn("Eat ration",()=>{if(eat(s)){commit();bag();notify("You ate a ration.")}},"",s.supplies<1));
- body.append(el("h3","","Reasoning results"));for(const x of Object.values(s.verdicts))body.append(el("p","",x.result));
- body.append(el("h3","","Found objects"));const carried=s.items.filter(id=>hasItem(s,id));if(!carried.length)body.append(el("p","","Nothing yet."));carried.forEach(id=>body.append(el("p","","- "+D.artifacts[id])));
- if(s.mode==="location"&&s.place==="shrine"&&shrineKnown(s))body.append(btn("OFFER SOMETHING",()=>offerMenu()));
- if(canTalkGrass(s)){body.append(btn("TALK TO GRASS",()=>grassPrompt()));if(canFarewell(s))body.append(btn("SAY GOODBYE TO GRASS",()=>grassPrompt(true)))}
- if((s.offered||[]).length){body.append(el("h3","","Offerings"));for(const id of s.offered)body.append(el("p","","- "+D.artifacts[id]));if(guilt(s)==="Extinguished")body.append(el("p","guilt-cleared",D.guiltCleared));}
- body.append(btn("CAT BIOGRAPHIES",bio));modal("BAG",body)
+function bag(tab="items"){
+ if(!s)return;if(!["items","status","records"].includes(tab))tab="items";
+ const body=el("div","bag-content");
+ const summary=el("div","bag-summary");summary.append(stat("Health",s.health+"/100"),stat("Hunger",s.hunger+"/100"),stat("GUILT",guilt(s)));body.append(summary);
+ const tabs=el("div","bag-tabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Bag sections");
+ for(const [id,label] of [["items","Items"],["status","Status"],["records","Journal"]]){
+  const b=btn(label,()=>bag(id),id===tab?"selected":"");b.setAttribute("aria-pressed",id===tab?"true":"false");tabs.append(b);
+ }
+ body.append(tabs);
+ if(tab==="items"){
+  const carried=s.items.filter(id=>hasItem(s,id)),list=el("div","bag-list");
+  if(!carried.length)list.append(el("p","","Nothing yet."));
+  for(const id of carried){const row=el("div","bag-item");row.append(uiIcon("paw"),el("span","",D.artifacts[id]));list.append(row)}
+  body.append(list);
+  if(s.mode==="location"){const eatButton=iconAction("Eat ration","paw",()=>{if(eat(s)){commit();bag("items");notify("You ate a ration.")}},"bag-action",s.supplies+" left");eatButton.disabled=s.supplies<1;body.append(eatButton)} 
+  if(s.mode==="location"&&s.place==="shrine"&&shrineKnown(s))body.append(iconAction("OFFER SOMETHING","offer",()=>offerMenu(),"bag-action"));
+  if(canTalkGrass(s)){body.append(iconAction("TALK TO GRASS","talk",()=>grassPrompt(),"bag-action"));if(canFarewell(s))body.append(iconAction("SAY GOODBYE TO GRASS","talk",()=>grassPrompt(true),"bag-action"))}
+ }else if(tab==="status"){
+  body.append(stat("Rations",s.supplies),stat("Conscience",s.morality+"/100"));
+  if(guilt(s)==="Extinguished")body.append(el("p","guilt-cleared",D.guiltCleared));
+ }else{
+  body.append(el("h3","","Reasoning results"));
+  if(!Object.keys(s.verdicts).length)body.append(el("p","","No results yet."));
+  for(const x of Object.values(s.verdicts))body.append(el("p","journal-entry",x.result));
+  body.append(el("h3","","Offerings"));
+  if(!(s.offered||[]).length)body.append(el("p","","Nothing left at the shrine yet."));
+  for(const id of s.offered||[]){const row=el("div","bag-item");row.append(uiIcon("offer"),el("span","",D.artifacts[id]));body.append(row)}
+  if(guilt(s)==="Extinguished")body.append(el("p","guilt-cleared",D.guiltCleared));
+ }
+ modal("BAG",body)
 }
 function confirmNew(){modal("NEW STORY","Replace your current save?",[btn("YES",start),btn("NO",closeModal)])}
-function help(){modal("CONTROLS","Click a marked location on the city map, then TALK or LOOK. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your guilt status. After learning about the offering site, offer unused objects at the highest tower. Objects cannot be collected twice after use. Reedtail’s special grass unlocks optional conversations in the bag; you can stop at any time. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
+function help(){modal("CONTROLS","Choose a location on the city map. Gold encounter arrows advance the story; pawprints collect objects, the golden star saves, and the pale blue star opens the offering site. Other actions appear under Look around. Click NEXT, or press Space / Enter, to advance dialogue. Press 1, 2, or 3 for choices. The bag holds items, food and your guilt status. After learning about the offering site, offer unused objects at the highest tower. Objects cannot be collected twice after use. Reedtail’s special grass unlocks optional conversations in the bag; you can stop at any time. CATS reveals biographies only after meeting them. Visit the cemetery to read memorials. Dialogue waits for you; NEXT first reveals the whole line. Combat: SCRATCH deals 14 damage. BITE deals 22 damage but exposes you to 5 extra damage if the opponent survives. GUARD reduces incoming damage. Glowing stars save checkpoints; restore them after a defeat. Verbal encounters end when a meter fills or the last question is answered. Results are recorded in the bag. Cliffspring has a separate persuasion meter. Progress saves in this browser.")}
 function menu(){modal("MENU",storage?"Your story saves on this device.":"Local saving is unavailable. Keep this tab open.",[btn("RESUME",closeModal),btn("LOAD CHECKPOINT",checkpointMenu),btn("TITLE",()=>{closeModal();atTitle=true;render()}),btn("NEW STORY",()=>saveData?confirmNew():start()),btn("CONTROLS",help)])}
 $("map-btn").addEventListener("click",()=>{if(!s)return;if(s.mode==="map"){s.mode="location";commit()}else if(openMap(s))commit()});
 $("journal-btn").addEventListener("click",bag);$("bio-btn").addEventListener("click",bio);$("menu-btn").addEventListener("click",menu);$("close-modal").addEventListener("click",closeModal);

@@ -71,3 +71,231 @@
 .grass-italic{font-style:italic}
 button.danger-choice{background:#591a22;color:#ffdddd;border-color:#ef7777}
 @media(max-width:720px){.extra-actions{top:auto;bottom:43%;right:3%;max-width:85%}.extra-action{font-size:13px;padding:6px 8px}}
+
+/* V9 — Saffron field journal. Existing photo/pixel backdrops remain the scene.
+   Important encounters use warm amber; found objects use mint paws;
+   checkpoints shine gold; offerings shine pale blue. */
+:root{
+ --black:#101614;--ink:#f1ebd6;--accent:#efd08b;--muted:#b5c2ad;
+ --panel:#111a17f5;--rule:#71816e;--paw:#bde8cc;--offering:#bfeef1;
+}
+body{background:#0c120f;color:var(--ink)}
+#game{background:#0d1612}
+#stage{min-height:460px}
+button{
+ border:0;background:transparent;box-shadow:none;border-radius:0;
+ color:var(--ink);padding:9px 13px;min-height:40px;
+}
+button:hover:not(:disabled),button:focus-visible{color:#ffe3a6;background:#e1dfb512;border-color:transparent;outline:none}
+button:focus-visible{outline:2px solid #f2dd9e;outline-offset:3px}
+button:disabled{opacity:.4;cursor:default}
+.scene-shade{background:linear-gradient(180deg,#101c198c 0%,transparent 25%,transparent 58%,#101815a3 100%)}
+#hud{padding:14px clamp(14px,3vw,46px);gap:16px;align-items:flex-start;z-index:8}
+#objective{background:#111a17d8;border:0;border-left:2px solid var(--accent);box-shadow:none;max-width:min(55vw,580px);padding:8px 13px;line-height:1.45;font-size:15px;color:#e9e8d3}
+.hud-buttons{margin-left:auto;gap:1px;background:#101a16e8;border-bottom:1px solid #6a7769;padding:2px 4px;align-self:flex-start}
+.hud-buttons button{color:#d9e0cc;font-size:14px;padding:8px 13px;min-height:42px}
+.hud-buttons button+button{position:relative}
+.hud-buttons button+button::before{content:"";position:absolute;left:0;top:32%;height:36%;border-left:1px solid #6a776974}
+.hud-buttons button:disabled{opacity:.38}
+.location-label{top:88px;left:clamp(14px,3vw,46px);border:0;background:#0e1915be;border-bottom:1px solid #adba9580;padding:7px 12px;color:#eff2df;font-size:16px;letter-spacing:.035em}
+.location-scene .character.idle{bottom:22%;height:65%;right:5%;width:46vw}
+.location-scene .player{bottom:21%;height:35%;left:4%;width:clamp(92px,19vw,238px)}
+/* Small custom icons, with no platform-specific emoji or image dependencies. */
+.ui-icon{display:inline-grid;place-items:center;flex:none;width:26px;height:26px;font:700 24px/1 "Courier New",monospace;color:var(--accent);position:relative}
+.icon-paw{color:var(--paw);width:30px;height:27px}
+.icon-paw::before{content:"";position:absolute;left:28%;bottom:9%;width:49%;height:42%;border-radius:55% 55% 43% 43%;background:currentColor;transform:rotate(-8deg)}
+.icon-paw::after{content:"";position:absolute;left:9%;top:26%;width:19%;height:29%;border-radius:70%;background:currentColor;transform:rotate(-9deg);box-shadow:7px -6px currentColor,15px -5px currentColor,21px 1px currentColor}
+.icon-sign,.icon-grave,.icon-partner,.icon-rest{color:#c2cdbb}
+.icon-offer{color:var(--offering)}
+.icon-save{color:#ffdf94}
+.icon-action{display:flex;align-items:center;gap:9px;text-align:left;min-width:0}
+.action-words{display:grid;gap:3px;min-width:0;line-height:1.3}
+.action-label{display:block}
+.action-detail{font-size:11px;color:#c9d5bf;line-height:1.25;letter-spacing:.045em}
+.world-markers{
+ position:absolute;left:clamp(14px,6vw,90px);top:35%;z-index:5;display:flex;
+ flex-wrap:wrap;align-items:flex-start;gap:14px 22px;max-width:min(54vw,530px)
+}
+.world-marker{
+ display:flex;flex-direction:column;align-items:center;gap:5px;
+ width:clamp(92px,10vw,126px);min-height:82px;padding:8px 4px;text-align:center;
+ background:transparent;color:#f3f1d9;text-shadow:1px 2px #0a130e,0 0 6px #09150f;
+ border:0;box-shadow:none;position:relative
+}
+.world-marker::before{
+ content:"";position:absolute;inset:3px 4px 9px;background:radial-gradient(ellipse,#0b1815cb 0%,#12241c80 43%,transparent 71%);
+ z-index:-1;pointer-events:none
+}
+.world-marker .action-words{align-items:center;text-align:center;gap:3px;text-shadow:1px 2px #0a130e,0 0 6px #09150f}
+.world-marker .action-label{font-size:14px;color:inherit}
+.world-marker .action-detail{font-size:11px;color:#d3dfcc}
+.world-marker .ui-icon{height:46px;width:47px;font-size:49px;line-height:1}
+.marker-save .ui-icon{color:#ffe9a5;text-shadow:0 0 7px #f7d987,0 0 22px #eec86f;animation:marker-glow 2.2s ease-in-out infinite}
+.marker-offer .ui-icon{color:#e1feff;text-shadow:0 0 7px #9aeef1,0 0 25px #68d8d4;animation:marker-glow 2.7s ease-in-out infinite}
+.marker-paw .ui-icon{width:43px;height:39px;filter:drop-shadow(0 0 5px #b8edca88)}
+.marker-paw .icon-paw::after{box-shadow:10px -8px currentColor,21px -7px currentColor,30px 1px currentColor}
+.marker-offer{color:#d3f4f5}
+.marker-save{color:#ffe6ac}
+.marker-paw{color:#d0ebd8}
+.world-marker:hover:not(:disabled),.world-marker:focus-visible{background:transparent;color:white}
+.world-marker:hover .ui-icon,.world-marker:focus-visible .ui-icon{filter:brightness(1.28) drop-shadow(0 0 8px currentColor)}
+@keyframes marker-glow{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.88);opacity:.78}}
+/* A single unobtrusive dock. It never competes with the floating markers. */
+.scene-dock{
+ position:absolute;z-index:6;bottom:3%;left:50%;transform:translateX(-50%);width:min(88%,980px);
+ background:linear-gradient(100deg,#0e1814f5,#14221cf5);border-top:1px solid #9dac91;
+ border-bottom:1px solid #4f6253;padding:13px 22px 14px;box-shadow:0 8px 24px #04110e4d;
+ max-height:39%;overflow:auto;
+}
+.dock-label{font-size:11px;letter-spacing:.13em;color:#e5c785;margin:0 0 4px}
+.encounter-list{display:grid;gap:2px}
+.encounter-action{font-size:clamp(17px,1.8vw,23px);font-weight:normal;color:#f9e8b9;padding:8px 2px;min-height:43px}
+.encounter-action .icon-talk{color:#ffd48c;font-size:34px;width:24px}
+.encounter-action:hover .icon-talk{transform:translateX(3px)}
+.secondary-label{color:#a6b6a2;font-size:10px;margin-top:6px}
+.encounter-list+.secondary-label{padding-top:9px;border-top:1px solid #546453}
+.scene-extras{display:flex;flex-wrap:wrap;gap:3px 18px}
+.side-action{font-size:14px;color:#d6ddc9;padding:4px 1px;min-height:38px;gap:6px}
+.side-action .ui-icon{font-size:19px;width:20px}
+.flood-caption{border:0;box-shadow:none;left:8%;bottom:26%;max-width:70%;background:#102021c7}
+/* Dialogue, reasoning and combat retain their game layout and sprites. */
+.speech{left:50%;right:auto;transform:translateX(-50%);width:min(90%,1050px);bottom:3%;border:0;border-top:2px solid #d1d5ae;border-bottom:1px solid #677764;box-shadow:0 7px 28px #09140e70;background:#101915f5;padding:16px 24px 12px;min-height:142px;gap:9px}
+.speaker{font-size:17px;letter-spacing:.05em;margin:0;color:var(--accent)}
+.speech-text{font-size:clamp(17px,1.9vw,24px);line-height:1.5;color:#f0ebd9}
+.speech-text.narration{color:#c8d5c4}
+.speech-actions button{font-size:14px;min-width:0;padding:6px 9px;color:#f5d79a;min-height:38px}
+.choices{gap:1px;margin-top:4px}
+.choices button{font-size:clamp(16px,1.65vw,21px);min-height:40px;padding:8px 10px;border-left:2px solid transparent;line-height:1.35}
+.choices button:hover:not(:disabled),.choices button:focus-visible{border-left-color:#ecd096;background:#d5dcb116}
+.choices button.danger-choice{background:#591a22b5;border-left-color:#ef7777;color:#ffdbd9}
+.choices button.danger-choice:hover:not(:disabled){background:#852a36}
+.combat-hp{border:0;border-bottom:1px solid #98a18b;background:#101a16eb;padding:12px;box-shadow:none}
+.hp-track{background:#342d2a;border:none;height:9px}
+.combat-options{gap:4px 25px}
+.combat-options button{border:0;border-bottom:1px solid #a59171;min-height:42px;min-width:98px;font-size:17px;color:#f2d3a3}
+.debate-top{top:106px}
+.trial-result{background:#141e19f7;border:0;border-top:2px solid #dcce9c;border-bottom:1px solid #87917e;box-shadow:0 12px 35px #030c08aa}
+.trial-result .speaker{font-size:13px}
+.trial-result button{color:#f5d79a}
+.alarm-light{border:0;border-left:3px solid #dc8b75;padding:8px}
+.sprite-reaction{border:0;box-shadow:none;background:#101b17dc}
+.title-panel{background:linear-gradient(90deg,#0a1511e8 0%,#101d16a8 68%,#101b1400 100%);border:0;box-shadow:none;padding:20px 0 20px 28px}
+.title-panel h1{color:#f0dca6;letter-spacing:.035em}
+.title-panel button{border:none;background:transparent;font-size:21px;padding:5px 0;color:#e4e8d4;min-height:42px}
+.title-panel button:hover{color:#fadb98;background:transparent}
+.title-panel .title-buttons{gap:3px}
+.title-caption{background:transparent;text-shadow:1px 2px #142018}
+.ending-box{border:0;border-top:1px solid #c5cba9;background:#101915f4;box-shadow:none;max-width:min(90%,950px)}
+.ending-box button,.death-screen button{border-bottom:1px solid #8b9a7f}
+.death-screen h1{text-align:center;padding:0 14px;font-size:clamp(36px,8vw,100px)}
+/* Map: pins, not boxes. Gold ! indicates available conversation; locked
+   places are low contrast, and the current place is outlined in sage. */
+.map-screen{background:radial-gradient(ellipse at 50% 40%,#243228,#111b16 70%);padding:93px 20px 16px;justify-content:center}
+.map-title{font-size:clamp(21px,3vw,35px);font-weight:normal;color:#f0e6ce;margin:0 0 12px;letter-spacing:.055em}
+.map-layout{border:1px solid #aab69a;box-shadow:0 12px 30px #080d08aa;width:min(92vw,1100px,calc((100svh - 205px)*16/9));aspect-ratio:16/9}
+.map-point{display:flex;flex-direction:column;align-items:center;gap:2px;transform:translate(-50%,-50%);background:transparent;border:0;padding:3px;box-shadow:none;min-height:45px;min-width:50px;max-width:150px;font-size:13px;white-space:nowrap;text-align:center}
+.map-point.active{border:0;box-shadow:none;background:transparent;color:#ffefb8;animation:none}
+.map-point .map-point-name{background:#15251de0;color:#f2ead1;padding:3px 6px;line-height:1.2;text-shadow:1px 1px #08120b;border-radius:2px}
+.map-pin{display:grid;place-items:center;width:29px;height:29px;background:#253c2e;color:#d9e8cb;border:1px solid #a2b99c;transform:rotate(45deg);font:700 15px/1 "Courier New",monospace;text-shadow:none;box-shadow:1px 2px #203428}
+.map-pin::first-letter{transform:rotate(-45deg)}
+.map-point.active .map-pin{background:#eacd88;color:#1c271d;border-color:#fff0b8;box-shadow:0 0 11px #f4d88fab;transform:none;border-radius:50%}
+.map-point.current .map-pin{outline:2px solid #d5edc8;outline-offset:2px}
+.map-point.locked{border:0;background:transparent;opacity:.77}
+.map-point.locked .map-pin{border:1px dashed #98a78d;color:#c1c8b3;background:#4b6351;transform:none;border-radius:50%;width:22px;height:22px}
+.map-point.locked .map-point-name{color:#c3c8b2;background:#303e32ba;font-size:11px}
+.map-point:hover:not(:disabled){background:none}
+.map-point:hover:not(:disabled) .map-pin,.map-point:focus-visible .map-pin{outline:2px solid #f8e4ae;outline-offset:2px}
+.map-point[style*="92%"] .map-point-name,.map-point[style*="88%"] .map-point-name{max-width:100px}
+.map-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:17px;font-size:12px;color:#c9d0bd;margin:14px 0 0}
+.legend-active{color:#f4d28d}.legend-available{color:#c9e6ca}.legend-locked{color:#a0ad98}
+.map-index{display:none}
+/* One modal at a time, with flatter lists rather than nested cards. */
+#modal{position:fixed;background:#09140fd0;backdrop-filter:blur(3px);padding:18px}
+.modal-content{width:min(600px,100%);max-height:86svh;background:#131e18;border:0;border-top:2px solid #a9bb98;border-bottom:1px solid #64755e;padding:22px 26px;box-shadow:0 18px 50px #040905bb}
+.modal-content h2{font-size:25px;letter-spacing:.04em;margin:0 0 18px;color:#e9d5a1;border-bottom:1px solid #5c6d59;padding-bottom:12px}
+.modal-content h3{font-size:14px;color:#dfce9d;letter-spacing:.055em}
+.modal-content button{font-size:15px;border:0;border-bottom:1px solid #5d725f;margin:4px 0;min-height:42px}
+#close-modal{display:block;margin:16px 0 0 auto;padding:7px 15px;color:#ebd49c;border-bottom:1px solid #b4a477}
+.stat{border-bottom:1px solid #4d6150;color:#d9dfcd;font-size:15px;padding:8px 0}
+.bag-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;margin-bottom:10px}
+.bag-summary .stat:last-child{grid-column:1/-1;color:#f0dba7}
+.bag-tabs{display:flex;gap:18px;border-bottom:1px solid #71816e;margin-bottom:10px}
+.bag-tabs button{border-bottom:2px solid transparent!important;color:#a8b7a6;margin:0;flex:1}
+.bag-tabs button.selected{border-bottom-color:#edd395!important;color:#f2dd9e}
+.bag-list{margin-bottom:8px}
+.bag-item{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid #405344;color:#e8e9d5;font-size:16px;min-height:40px}
+.bag-item .ui-icon{width:25px;height:23px}
+.bag-item .icon-paw::after{box-shadow:6px -5px currentColor,13px -4px currentColor,18px 1px currentColor}
+.bag-action,.offer-item{width:100%;border-bottom:1px solid #506551!important;padding:9px 5px;gap:12px;color:#e8dfb8}
+.bag-action .action-detail{color:#a8b6a4}
+.offering-menu{gap:7px}
+.offering-menu .stat{color:#d0eeee}
+.offering-gift{background:#202b24;border:0;border-left:2px solid #b0dede;padding:10px 15px;color:#eddfbd}
+.guilt-change,.guilt-cleared{color:#bde6da}
+.journal-entry{border-bottom:1px solid #4d6150;padding:5px 0 12px}
+.bio-portrait{border:0;background:#202b22}
+#notice{background:#15271df2;border:0;border-left:2px solid #efd08b;padding:11px 16px;box-shadow:0 7px 16px #09120c88;top:94px;right:4%;font-size:14px;max-width:340px}
+@media(max-width:720px){
+ #stage{min-height:500px}
+ #hud{padding:8px 12px;gap:5px;flex-wrap:wrap}
+ .hud-buttons{order:0;margin-left:auto;margin-right:0;gap:0}
+ .hud-buttons button{font-size:13px;min-height:42px;padding:6px 10px}
+ #objective{order:1;width:100%;max-width:none;font-size:12px;line-height:1.35;padding:6px 8px}
+ .location-label{top:112px;left:12px;font-size:13px;padding:6px 8px}
+ .location-scene .character.idle{right:-2%;width:63vw;height:57%;bottom:25%}
+ .location-scene .player{height:29%;bottom:23%;width:28vw}
+ .world-markers{left:4%;top:31%;gap:5px 10px;max-width:53vw;align-items:flex-start}
+ .world-marker{width:90px;min-height:70px;padding:6px 1px}
+ .world-marker .ui-icon{width:41px;height:41px;font-size:43px}
+ .world-marker .action-label{font-size:12px}
+ .world-marker .action-detail{font-size:10px}
+ .marker-paw .ui-icon{width:36px;height:32px}
+ .marker-paw .icon-paw::after{box-shadow:8px -7px currentColor,18px -6px currentColor,25px 0 currentColor}
+ .scene-dock{width:94%;bottom:2%;padding:9px 12px;max-height:40%}
+ .encounter-action{font-size:17px;min-height:42px}
+ .dock-label{font-size:10px}
+ .side-action{font-size:13px;min-height:38px}
+ .scene-extras{gap:1px 10px}
+ .speech{width:94%;padding:11px 13px;bottom:2%;max-height:46%;min-height:124px}
+ .speech.has-choices{max-height:58%}
+ .speech-text{font-size:18px;line-height:1.45}
+ .speaker{font-size:15px}
+ .choices button{font-size:16px;min-height:42px}
+ .debate-top{top:147px;font-size:12px}
+ .debate-top .combat-hp{padding:6px;font-size:12px}
+ .combat-options{gap:4px 10px}
+ .combat-options button{min-width:82px;font-size:15px}
+ .map-screen{padding:120px 12px 10px;justify-content:flex-start;overflow:auto}
+ .map-layout{width:100%;aspect-ratio:16/9;flex-shrink:0}
+ .map-title{font-size:24px;margin:0 0 9px}
+ .map-point{padding:0;min-width:36px;min-height:36px}
+ .map-pin{width:24px;height:24px;font-size:12px}
+ .map-point-name{display:none}
+ .map-point.locked .map-pin{width:17px;height:17px}
+ .map-index{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;width:100%;margin-top:10px;padding-bottom:12px}
+ .map-index-link{display:flex;gap:6px;align-items:center;text-align:left;padding:6px 3px;font-size:12px;min-height:40px;border-bottom:1px solid #465c48}
+ .map-index-link.active{color:#ffde97}
+ .index-dot{color:#a3bfa6;min-width:15px;text-align:center}
+ .map-index-link.active .index-dot{color:#f7d185}
+ .map-legend{font-size:11px;margin-top:9px;gap:11px}
+ #modal{padding:12px}
+ .modal-content{padding:17px 18px}
+ .modal-content h2{font-size:22px}
+ .bag-summary{column-gap:12px}
+ .bag-item{font-size:15px}
+ #notice{top:145px;right:10px;max-width:85%;font-size:12px}
+ .title-panel{left:6%;top:24%;width:90%;padding:16px 10px}
+ .title-panel button{font-size:19px}
+}
+@media(max-height:550px) and (min-width:721px){
+ .world-markers{top:29%;gap:8px}
+ .world-marker{min-height:70px}
+ .world-marker .ui-icon{height:35px;width:35px;font-size:38px}
+ .location-label{top:69px}
+ .scene-dock{max-height:42%;padding:8px 15px}
+ .map-screen{padding-top:68px}
+ .map-layout{width:min(90vw,calc((100svh - 145px)*16/9))}
+ .map-title{font-size:20px}
+ .map-legend{margin-top:6px}
+}
+@media(prefers-reduced-motion:reduce){.marker-save .ui-icon,.marker-offer .ui-icon{animation:none}}
